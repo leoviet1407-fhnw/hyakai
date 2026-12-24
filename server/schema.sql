@@ -18,3 +18,4 @@ create table if not exists requests (id uuid primary key, data jsonb not null, d
 create table if not exists menus (floor text primary key, version int not null, menu jsonb not null, updated_at timestamptz not null default now());
 -- Photos added by the team, already made smaller.
 create table if not exists photos (id uuid primary key, data bytea not null, created_at timestamptz not null default now());
+create table if not exists settings (key text primary key, value text not null);

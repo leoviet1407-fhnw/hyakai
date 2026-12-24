@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
 
@@ -41,6 +42,11 @@ export async function postgresStore(url, onPool) {
         ? await pool.query('insert into menus (floor, version, menu) values ($1, 1, $2) on conflict do nothing returning version', [floor, data])
         : await pool.query('update menus set menu = $2, version = version + 1, updated_at = now() where floor = $1 and version = $3 returning version', [floor, data, version]);
       return r.rows[0]?.version ?? 0;
+    },
+    // The key that signs staff logins. Made once, on the first start.
+    async secret() {
+      await pool.query("insert into settings (key, value) values ('session', $1) on conflict do nothing", [randomBytes(32).toString('hex')]);
+      return (await pool.query("select value from settings where key = 'session'")).rows[0].value;
     },
     async addPhoto(id, data) { await pool.query('insert into photos (id, data) values ($1, $2)', [id, Buffer.from(data)]); },
     async photo(id) { return (await pool.query('select data from photos where id = $1', [id])).rows[0]?.data; },

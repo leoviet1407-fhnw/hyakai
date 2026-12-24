@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { createApp } from '../src/booking-app.js';
 import { postgresStore } from './store-postgres.mjs';
+import { memoryStore } from '../src/store-memory.js';
 import { teamLogin } from './team.mjs';
 import { zurichNow } from '../src/booking-core.js';
 import { menuHtml, buffetHtml, eventsHtml } from '../src/menu.js';
@@ -12,13 +13,14 @@ import { textHtml, photosHtml } from '../src/texts.js';
 import { cfg, names, menus, site } from './config.mjs';
 
 export async function createSite(env, { siteUrl, onPool }) {
-  if (!env.DATABASE_URL) throw new Error('DATABASE_URL is missing.');
   // No mail provider is chosen yet: without one, messages are only written to the log.
   const mail = env.RESEND_API_KEY
     ? async m => { const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify({ from: env.MAIL_FROM, ...m }) }); if (!r.ok) throw new Error('mail provider answered ' + r.status); }
     : async m => { console.log('[mail not sent]', m.subject); return false; };
-  const store = await postgresStore(env.DATABASE_URL, onPool);
-  const handle = createApp({ cfg, names, menus, mail, siteUrl, notify: env.BOOKING_EMAIL, store, team: teamLogin({ password: env.TEAM_PASSWORD, secret: env.SESSION_SECRET, secure: siteUrl.startsWith('https:') }) });
+  // Without a database the pages still work, with the first content; reservations and the staff pages say that they are not ready.
+  const store = env.DATABASE_URL ? await postgresStore(env.DATABASE_URL, onPool) : memoryStore();
+  const closed = async request => { const en = new URL(request.url).searchParams.get('lang') === 'en'; return Response.json({ code: 'server', fehler: en ? 'Online reservations are not available yet.' : 'Reservationen und Team-Seiten sind noch nicht eingerichtet.' }, { status: 503 }); };
+  const handle = !env.DATABASE_URL ? closed : createApp({ cfg, names, menus, mail, siteUrl, notify: env.BOOKING_EMAIL, store, team: !env.TEAM_PASSWORD ? { login: () => null, logout: () => 'team=; Path=/api/team; Max-Age=0', allowed: () => false } : teamLogin({ password: env.TEAM_PASSWORD, secret: env.SESSION_SECRET || await store.secret(), secure: siteUrl.startsWith('https:') }) });
 
   const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.xml': 'application/xml', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.txt': 'text/plain' };
   const root = new URL('../dist/', import.meta.url).pathname;
