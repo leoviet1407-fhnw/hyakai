@@ -1,0 +1,20 @@
+create table if not exists reservations (
+  id uuid primary key, floor text not null, day text not null, start_min int not null, end_min int not null,
+  guests int not null, table_id text not null, name text not null, email text not null, phone text not null, wish text not null,
+  source text not null, status text not null, lang text not null default 'de', token_hash text not null unique, created_at timestamptz not null default now()
+);
+create index if not exists reservations_day on reservations (day);
+-- One row per table and quarter hour. The primary key is what makes a double booking impossible.
+create table if not exists table_slots (
+  floor text not null, table_id text not null, day text not null, slot int not null,
+  reservation_id uuid not null references reservations (id) on delete cascade,
+  primary key (floor, day, table_id, slot)
+);
+create table if not exists attempts (key text not null, at timestamptz not null default now());
+create index if not exists attempts_key on attempts (key, at);
+-- Group requests from guests; the team marks them as done.
+create table if not exists requests (id uuid primary key, data jsonb not null, done boolean not null default false, created_at timestamptz not null default now());
+-- Menus saved by the team, one row per floor and one for the buffet. The version stops two people from overwriting each other.
+create table if not exists menus (floor text primary key, version int not null, menu jsonb not null, updated_at timestamptz not null default now());
+-- Photos added by the team, already made smaller.
+create table if not exists photos (id uuid primary key, data bytea not null, created_at timestamptz not null default now());

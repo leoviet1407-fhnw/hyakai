@@ -1,0 +1,28 @@
+{
+  "_note": "null = noch nicht bestätigt. The site shows 'folgt' for it, and a release build refuses to run until every null is filled.",
+  "siteUrl": "https://hyakai.ch/",
+  "opening": "1. Februar 2027", "openingEn": "1 February 2027",
+  "openingDate": "2027-02-01",
+  "address": { "place": "Archhöfe", "street": "Archplatz 2", "city": "8400 Winterthur" },
+  "phone": null,
+  "email": null,
+  "operator": { "company": null, "person": null, "address": null, "uid": null },
+  "originNote": null,
+  "allergenNote": null,
+  "events": [ { "title": "Eröffnung Hyakai", "titleEn": "Hyakai opens", "date": "2027-02-01", "time": "", "floor": "" } ],
+  "floors": {
+    "og": {
+      "slug": "thai-viet", "about": "Thailändische und vietnamesische Küche im Restaurant Hyakai in den Archhöfen Winterthur.", "aboutEn": "Thai and Vietnamese cooking at the Hyakai restaurant, Archhöfe Winterthur.", "name": "Thai & Viet", "where": "Oben, 1. OG", "whereEn": "1st floor",
+      "buffet": { "days": "Montag bis Freitag", "daysEn": "Monday to Friday", "hours": "11 bis 14 Uhr", "hoursEn": "11:00 to 14:00", "price": null, "reserve": null, "dishes": [ { "title": "Buffet", "items": [] } ] },
+      "alt": "Zeichnung der Fenster im 1. Obergeschoss: rote Sitznische, offene Küche mit Wok, rote Laternen über einem gedeckten Tisch",
+      "altEn": "Drawing of the first floor windows: red booth, open kitchen with a wok, red lanterns above a set table",
+      "menu": [ { "title": "Thai", "items": [] }, { "title": "Viet", "items": [] } ]
+    },
+    "eg": {
+      "slug": "tapas-vino", "about": "Italienische Tapas und Wein im Restaurant Hyakai in den Archhöfen Winterthur.", "aboutEn": "Italian tapas and wine at the Hyakai restaurant, Archhöfe Winterthur.", "name": "Tapas & Vino", "where": "Unten, EG", "whereEn": "Ground floor",
+      "alt": "Zeichnung des Erdgeschosses: Weinbar mit Marmortheke, Weinregal und gedeckte Tische unter roten Schirmen",
+      "altEn": "Drawing of the ground floor: wine bar with a marble counter, wine wall and set tables under red parasols",
+      "menu": [ { "title": "Tapas", "items": [] }, { "title": "Vino", "items": [] } ]
+    }
+  }
+}

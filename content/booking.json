@@ -1,0 +1,22 @@
+{
+  "_note": "BEISPIELWERTE. Hours, tables and rules below are placeholders until they are confirmed. Then set placeholder to false.",
+  "placeholder": true,
+  "stayMinutes": 120,
+  "lastStartBeforeClose": 90,
+  "stepMinutes": 15,
+  "maxGuests": 6,
+  "leadMinutes": 60,
+  "daysAhead": 90,
+  "cancelHours": 3,
+  "closedDays": [],
+  "floors": {
+    "og": {
+      "hours": { "mo": [["11:30", "14:00"], ["17:30", "22:00"]], "di": [["11:30", "14:00"], ["17:30", "22:00"]], "mi": [["11:30", "14:00"], ["17:30", "22:00"]], "do": [["11:30", "14:00"], ["17:30", "22:00"]], "fr": [["11:30", "14:00"], ["17:30", "22:00"]], "sa": [["11:30", "22:00"]], "so": [] },
+      "tables": [ { "id": "O1", "seats": 2 }, { "id": "O2", "seats": 2 }, { "id": "O3", "seats": 4 }, { "id": "O4", "seats": 4 }, { "id": "O5", "seats": 6 } ]
+    },
+    "eg": {
+      "hours": { "mo": [["17:00", "22:00"]], "di": [["17:00", "22:00"]], "mi": [["17:00", "22:00"]], "do": [["17:00", "22:00"]], "fr": [["17:00", "22:00"]], "sa": [["17:00", "22:00"]], "so": [] },
+      "tables": [ { "id": "E1", "seats": 2 }, { "id": "E2", "seats": 2 }, { "id": "E3", "seats": 4 }, { "id": "E4", "seats": 6 } ]
+    }
+  }
+}
