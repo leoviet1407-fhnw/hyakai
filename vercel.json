@@ -30,15 +30,6 @@
     {
       "source": "/(.*)",
       "headers": [
-    {
-      "source": "/(.*)\\.(webp|woff2|jpg)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=600, stale-while-revalidate=86400"
-        }
-      ]
-    },
         {
           "key": "X-Content-Type-Options",
           "value": "nosniff"
