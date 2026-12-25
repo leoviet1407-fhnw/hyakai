@@ -25,7 +25,7 @@
     box.replaceChildren(
       el('h2', { textContent: W(off ? 'isOff' : fresh ? 'isNew' : 'isOn') }),
       el('dl', {}, ...line(W('name'), r.name), ...line(W('floor'), r.ort), ...line(W('date'), r.tag), ...line(W('formTime'), W('clock', { zeit: r.zeit })), ...line(W('ticketGuests'), people(r.personen))),
-      ...(preview ? [el('p', { className: 'sample', textContent: T('Nur eine Vorschau: Es ist kein echter Tisch reserviert, und das Restaurant erhält keine Nachricht.', 'Only a preview: no real table is reserved, and the restaurant gets no message.') })] : []),
+      ...(preview || 'test' in document.body.dataset ? [el('p', { className: 'sample', textContent: T('Nur ein Test: Es ist kein echter Tisch reserviert, und das Restaurant erhält keine Nachricht.', 'Test only: no real table is reserved, and the restaurant gets no message.') })] : []),
       ...(fresh ? [el('p', {}, r.mail ? W('mailSent', { email }) : W('saveLink') + ' ', r.mail ? null : el('a', { href: preview ? '#reservation' : box.dataset.page + '#' + token, textContent: W('myReservation') }))] : []),
       actions, msg);
     box.tabIndex = -1;

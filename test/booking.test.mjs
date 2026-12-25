@@ -212,6 +212,13 @@ test('no word is left behind when the team changes all of them, also hidden ones
     for (const w of Object.values(first.words)) if (w.length > 12) assert.ok(!body.includes(w), `${lang}/${k}: ${w}`);
   }
 });
+test('guests are told that bookings are only a test until the site opens', () => {
+  for (const [lang, words] of [['de', 'kein echter Tisch'], ['en', 'No real table']]) for (const release of [false, true]) {
+    const s = site({ c, d: liveContent(first, {}, cfg), logo: '', lang, release, siteUrl: 'https://x.test/' });
+    for (const k of ['reservieren', 'gruppen']) { const html = s.full(k in s.auto ? k : s.pages.find(p => p[3].includes(k === 'gruppen' ? 'grp-form' : 'res-form'))[0]); assert.equal(html.includes(words), !release); assert.equal(html.includes(' data-test>'), !release); }
+  }
+});
+
 test('words: checks and fallbacks', () => {
   assert.deepEqual(cleanWords(first.words), {}, 'only changes are kept'); assert.deepEqual(cleanWords({ reserve: ' Tisch  ', cancel: '', nope: 'x' }), { reserve: 'Tisch' });
   assert.match(cleanWords({ clock: '{uhr}' }), /\{zeit\}/); assert.match(cleanWords({ mailText: 'Hallo' }), /\{reservation\}/);

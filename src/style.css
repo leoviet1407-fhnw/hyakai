@@ -193,3 +193,4 @@ footer p{margin-right:auto}footer a{display:inline-flex;align-items:center;min-h
 }
 @media(max-width:420px){.top .in{gap:8px 10px}.top .btn{padding-inline:14px}.f{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.sample.test{border:2px solid var(--red,#C51620)}
