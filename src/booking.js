@@ -1,19 +1,19 @@
 // Booking form, the guest's own reservation page and the team page. The rules live on the server.
 {
-  const { $, preview, T, el, api } = window.hyakai;
+  const { $, preview, T, W, el, api } = window.hyakai;
   const local = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
   const iso = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
   const plus = (day, n) => { const [y, m, d] = day.split('-').map(Number); return iso(new Date(y, m - 1, d + n)); };
-  const people = n => `${n} ${n === 1 ? T('Person', 'guest') : T('Personen', 'guests')}`;
+  const people = n => W(n === 1 ? 'person' : 'persons', { anzahl: n });
   const query = o => '?' + new URLSearchParams(o);
 
   // The guest's reservation, with cancelling in two steps.
   function ticket(box, r, token, { fresh, email } = {}) {
     const off = r.status !== 'bestaetigt', msg = el('p', { className: 'msg' }); msg.setAttribute('role', 'alert');
     const actions = el('div', { className: 'actions' });
-    const cancel = el('button', { type: 'button', className: 'btn', textContent: T('Reservation stornieren', 'Cancel reservation') });
-    const yes = el('button', { type: 'button', className: 'btn', textContent: T('Ja, stornieren', 'Yes, cancel it') }), no = el('button', { type: 'button', className: 'link', textContent: T('Nein, behalten', 'No, keep it') });
-    cancel.onclick = () => { actions.replaceChildren(el('p', { textContent: T('Möchten Sie diese Reservation wirklich stornieren?', 'Do you really want to cancel this reservation?') }), yes, no); no.focus(); };
+    const cancel = el('button', { type: 'button', className: 'btn', textContent: W('cancel') });
+    const yes = el('button', { type: 'button', className: 'btn', textContent: W('cancelYes') }), no = el('button', { type: 'button', className: 'link', textContent: W('cancelNo') });
+    cancel.onclick = () => { actions.replaceChildren(el('p', { textContent: W('cancelSure') }), yes, no); no.focus(); };
     no.onclick = () => { actions.replaceChildren(cancel); cancel.focus(); };
     yes.onclick = async () => {
       yes.disabled = true;
@@ -23,10 +23,10 @@
     if (r.stornierbar) actions.append(cancel);
     const line = (a, b) => [el('dt', { textContent: a }), el('dd', { textContent: b })];
     box.replaceChildren(
-      el('h2', { textContent: off ? T('Diese Reservation ist storniert.', 'This reservation is cancelled.') : fresh ? T('Ihr Tisch ist reserviert.', 'Your table is reserved.') : T('Ihre Reservation ist bestätigt.', 'Your reservation is confirmed.') }),
-      el('dl', {}, ...line('Name', r.name), ...line(T('Etage', 'Floor'), { og: T('Oben, 1. OG', 'Upstairs, 1st floor'), eg: T('Unten, EG', 'Downstairs, ground floor') }[r.etage]), ...line(T('Datum', 'Date'), r.tag), ...line(T('Zeit', 'Time'), r.zeit + T(' Uhr', '')), ...line(T('Gäste', 'Guests'), people(r.personen))),
+      el('h2', { textContent: W(off ? 'isOff' : fresh ? 'isNew' : 'isOn') }),
+      el('dl', {}, ...line(W('name'), r.name), ...line(W('floor'), r.ort), ...line(W('date'), r.tag), ...line(W('formTime'), W('clock', { zeit: r.zeit })), ...line(W('ticketGuests'), people(r.personen))),
       ...(preview ? [el('p', { className: 'sample', textContent: T('Nur eine Vorschau: Es ist kein echter Tisch reserviert, und das Restaurant erhält keine Nachricht.', 'Only a preview: no real table is reserved, and the restaurant gets no message.') })] : []),
-      ...(fresh ? [el('p', {}, r.mail ? T(`Die Bestätigung ist unterwegs an ${email}.`, `The confirmation is on its way to ${email}.`) : T('Speichern Sie diesen Link, um die Reservation später anzusehen oder zu stornieren: ', 'Save this link to view or cancel your reservation later: '), r.mail ? null : el('a', { href: preview ? '#reservation' : box.dataset.page + '#' + token, textContent: T('Meine Reservation', 'My reservation') }))] : []),
+      ...(fresh ? [el('p', {}, r.mail ? W('mailSent', { email }) : W('saveLink') + ' ', r.mail ? null : el('a', { href: preview ? '#reservation' : box.dataset.page + '#' + token, textContent: W('myReservation') }))] : []),
       actions, msg);
     box.tabIndex = -1;
   }
@@ -40,19 +40,19 @@
     const refresh = async () => {
       const etage = form.elements.etage.value, datum = date.value, personen = form.elements.personen.value, mine = ++turn;
       const before = form.elements.zeit?.value || form.querySelector('[name=zeit]:checked')?.value;
-      if (!etage || !datum || !form.elements.personen.checkValidity()) { times.replaceChildren(); hint.textContent = T('Wählen Sie Etage, Datum und Personenzahl, dann sehen Sie die freien Zeiten.', 'Choose a floor, a date and the number of guests to see the free times.'); return; }
+      if (!etage || !datum || !form.elements.personen.checkValidity()) { times.replaceChildren(); hint.textContent = W('hintStart'); return; }
       try {
         const { zeiten } = await api('GET', '/api/zeiten' + query({ etage, datum, personen }));
         if (mine !== turn) return; // a newer choice is already loading
         times.replaceChildren(...zeiten.map(z => el('label', {}, el('input', { type: 'radio', name: 'zeit', value: z, required: true, checked: z === before }), el('span', { textContent: z }))));
-        hint.textContent = zeiten.length ? T('Diese Zeiten sind frei:', 'These times are free:') : T('An diesem Tag ist hier kein Tisch frei. Bitte wählen Sie ein anderes Datum oder die andere Etage.', 'No table is free here on this day. Please choose another date or the other floor.');
+        hint.textContent = W(zeiten.length ? 'hintFree' : 'hintNone');
       } catch (e) { if (mine === turn) { times.replaceChildren(); hint.textContent = e.message; } }
     };
     form.addEventListener('change', e => { if (['etage', 'datum', 'personen'].includes(e.target.name)) refresh(); });
     refresh();
     form.addEventListener('submit', async e => {
       e.preventDefault(); msg.textContent = '';
-      if (!form.querySelector('[name=zeit]:checked')) { msg.textContent = T('Bitte wählen Sie eine freie Zeit.', 'Please choose a free time.'); return; }
+      if (!form.querySelector('[name=zeit]:checked')) { msg.textContent = W('errTime'); return; }
       const button = form.querySelector('button'), data = Object.fromEntries(new FormData(form)); button.disabled = true;
       try {
         const r = await api('POST', '/api/reservieren', data);
@@ -70,7 +70,7 @@
   if (own) {
     const load = async () => {
       const token = preview ? local.get('hyakai-last') : location.hash.slice(1);
-      if (!token) { own.replaceChildren(el('p', { textContent: T('Öffnen Sie diese Seite über den Link in Ihrer Bestätigung.', 'Open this page with the link in your confirmation.') })); return; }
+      if (!token) { own.replaceChildren(el('p', { textContent: W('openByLink') })); return; }
       try { ticket(own, await api('POST', '/api/reservation', { token }), token); } catch (e) { own.replaceChildren(el('p', { textContent: e.message })); }
     };
     if (preview) addEventListener('hyakai:view', e => { if (e.detail === 'reservation') load(); }); else { load(); addEventListener('hashchange', load); }

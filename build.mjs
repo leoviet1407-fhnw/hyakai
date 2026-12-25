@@ -27,8 +27,8 @@ function bundle(names, tail) {
   return `{\nconst M = {};\n${parts.join('\n')}\n${tail}}\n`;
 }
 // The kit lets the editor draw every page in the browser, with exactly the code the server uses.
-const KIT = ['booking-core.js', 'menu.js', 'hours.js', 'rules.js', 'texts.js', 'content.js', 'templates.mjs'];
-const kit = `const base = ${JSON.stringify({ c, b, logo })};\nwindow.hyakaiKit = { ...M['content'], ...M['templates'], ...M['texts'], ...M['rules'], ...M['menu'], zurichNow: M['booking-core'].zurichNow, base };\n`;
+const KIT = ['booking-core.js', 'words.js', 'menu.js', 'hours.js', 'rules.js', 'texts.js', 'content.js', 'templates.mjs'];
+const kit = `const base = ${JSON.stringify({ c, b, logo })};\nwindow.hyakaiKit = { ...M['content'], ...M['templates'], ...M['texts'], ...M['rules'], ...M['words'], ...M['menu'], zurichNow: M['booking-core'].zurichNow, base };\n`;
 const build = lang => site({ c, d: liveContent(first, {}, b), lang, preview, siteUrl, logo });
 if (preview) {
   // The real booking code, running in the browser with sample tables instead of the database.

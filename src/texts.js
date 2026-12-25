@@ -1,9 +1,14 @@
 // Page texts, contact details and photos that the team can change.
 import { esc } from './menu.js';
+import { speak } from './words.js';
 // max: longest length · need: must not be empty · en: has an English version · long: several lines · hint: shown to the team
 // Empty ones show "folgt"; those marked quiet are simply left out.
 export const TEXTS = {
   ogName: { max: 40, need: true, name: 'Name der oberen Etage', hint: 'Gilt überall: Gebäude, Menü, Reservationen und E-Mails. Der Link zur Seite bleibt gleich.' }, egName: { max: 40, need: true, name: 'Name der unteren Etage', hint: 'Gilt überall: Gebäude, Menü, Reservationen und E-Mails. Der Link zur Seite bleibt gleich.' },
+  ogWhere: { max: 40, need: true, en: true, name: 'Lage der oberen Etage' }, egWhere: { max: 40, need: true, en: true, name: 'Lage der unteren Etage' },
+  ogShort: { max: 4, need: true, en: true, name: 'Liftknopf der oberen Etage' }, egShort: { max: 4, need: true, en: true, name: 'Liftknopf der unteren Etage' },
+  ogAlt: { max: 200, need: true, en: true, name: 'Beschreibung des Bildes oben', hint: 'Für blinde Gäste und Google. Gilt für das Bild aus dem Gebäude.' }, egAlt: { max: 200, need: true, en: true, name: 'Beschreibung des Bildes unten', hint: 'Für blinde Gäste und Google. Gilt für das Bild aus dem Gebäude.' },
+  brand: { max: 60, need: true, name: 'Name des Restaurants', hint: 'Gilt für Adresse, E-Mails und Google. Das Logo bleibt gleich.' }, place: { max: 80, need: true, name: 'Gebäude' }, street: { max: 80, need: true, name: 'Strasse und Nummer', hint: 'Der Link zur Karte ändert sich mit.' }, city: { max: 80, need: true, name: 'Postleitzahl und Ort' },
   phone: { max: 40, name: 'Telefon' }, email: { max: 200, name: 'E-Mail' },
   instagram: { max: 300, quiet: true, name: 'Instagram-Link' }, facebook: { max: 300, quiet: true, name: 'Facebook-Link' },
   hint: { max: 60, need: true, en: true, name: 'Hinweis über dem Gebäude' },
@@ -21,7 +26,7 @@ export const TEXTS = {
 // What the site shows until the team saves its own texts.
 export function firstTexts(c) {
   const { og, eg } = c.floors, b = og.buffet;
-  const t = { ogName: og.name, egName: eg.name, phone: c.phone, email: c.email, hint: 'Drücken Sie auf eine Etage', hintEn: 'Press a floor', introTitle: 'Zwei Etagen, zwei Küchen', introTitleEn: 'Two floors, two kitchens',
+  const t = { ogName: og.name, egName: eg.name, ogWhere: og.where, ogWhereEn: og.whereEn, egWhere: eg.where, egWhereEn: eg.whereEn, ogShort: '1', egShort: 'EG', ogAlt: og.alt, ogAltEn: og.altEn, egAlt: eg.alt, egAltEn: eg.altEn, brand: 'Hyakai', ...c.address, phone: c.phone, email: c.email, hint: 'Drücken Sie auf eine Etage', hintEn: 'Press a floor', introTitle: 'Zwei Etagen, zwei Küchen', introTitleEn: 'Two floors, two kitchens',
     introText: `Restaurant in den Archhöfen Winterthur: oben thailändische und vietnamesische Küche, unten internationale Tapas und Streetfood in ungezwungener Atmosphäre. Ab ${c.opening}.`,
     introTextEn: `Restaurant at the Archhöfe in Winterthur: Thai and Vietnamese cooking upstairs, casual international tapas and street food downstairs. From ${c.openingEn}.`,
     ogAbout: og.about, ogAboutEn: og.aboutEn, egAbout: eg.about, egAboutEn: eg.aboutEn,
@@ -33,9 +38,9 @@ export function firstTexts(c) {
   for (const [k, f] of Object.entries(TEXTS)) { t[k] ??= ''; if (f.en) t[k + 'En'] ??= ''; }
   return t;
 }
-export function textHtml(texts, key, lang) {
+export function textHtml(texts, key, lang, say = speak({}, lang)) {
   const v = (lang === 'en' && texts[key + 'En']) || texts[key];
-  return v ? esc(v).replace(/\n/g, '<br>') : `<em class="tbc">${lang === 'en' ? 'to follow' : 'folgt'}</em>`;
+  return v ? esc(v).replace(/\n/g, '<br>') : `<em class="tbc">${esc(say('tbc'))}</em>`;
 }
 const text = (v, max) => typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
 export function cleanTexts(texts) {
@@ -44,6 +49,7 @@ export function cleanTexts(texts) {
     out[k] = text(texts?.[k], f.max); if (f.en) out[k + 'En'] = text(texts?.[k + 'En'], f.max);
     if (f.need && !out[k]) return `Bitte füllen Sie das Feld «${f.name}» aus.`;
   }
+  if (!/^\d{4,5} \S/.test(out.city)) return 'Bitte geben Sie Postleitzahl und Ort an. Beispiel: 8400 Winterthur';
   if (out.email && !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(out.email)) return 'Bitte prüfen Sie die E-Mail-Adresse.';
   if (out.phone && (out.phone.replace(/\D/g, '').length < 7 || /[^\d\s+()/.-]/.test(out.phone))) return 'Bitte prüfen Sie die Telefonnummer.';
   for (const [k, host] of [['instagram', 'instagram.com'], ['facebook', 'facebook.com']]) if (out[k]) {
@@ -55,12 +61,12 @@ export function cleanTexts(texts) {
   return out;
 }
 
-// Photos: { og: [{ id, alt, altEn }], eg: [], ogHero: null or one photo, egHero }. src turns an id into an address. Without photos there is no section.
+// Photos: { og: [{ id, alt, altEn }], eg: [], ogHero: null or one photo, egHero, … }. buildingHero and buildingPhoneHero replace the building, shareHero the picture of shared links. src turns an id into an address. Without photos there is no section.
 // edit: marks for the editor, as in all the drawing functions.
-export function photosHtml(list, lang, src, edit) {
+export function photosHtml(list, lang, src, edit, say = speak({}, lang)) {
   const mark = p => edit ? ` data-edit="photos.${edit}.${p}"` : '';
   if (!list.length) return edit ? `<section class="photos"><button type="button" class="ed-add"${mark('+')}>Fotos hinzufügen</button></section>` : '';
-  return `<section class="photos"><h2 class="skip">${lang === 'en' ? 'Photos' : 'Fotos'}</h2><ul>${list.map((p, n) => `<li${mark(n)}><img src="${esc(src(p.id))}" alt="${esc((lang === 'en' && p.altEn) || p.alt)}" loading="lazy"></li>`).join('')}</ul>${edit ? `<button type="button" class="ed-add"${mark('+')}>Fotos hinzufügen</button>` : ''}</section>`;
+  return `<section class="photos"><h2 class="skip">${esc(say('photos'))}</h2><ul>${list.map((p, n) => `<li${mark(n)}><img src="${esc(src(p.id))}" alt="${esc((lang === 'en' && p.altEn) || p.alt)}" loading="lazy"></li>`).join('')}</ul>${edit ? `<button type="button" class="ed-add"${mark('+')}>Fotos hinzufügen</button>` : ''}</section>`;
 }
 export function cleanPhotos(photos) {
   const one = p => {
@@ -71,9 +77,10 @@ export function cleanPhotos(photos) {
   for (const k of ['og', 'eg']) {
     const list = photos?.[k] ?? [];
     if (!Array.isArray(list) || list.length > 12) return 'Pro Etage sind höchstens 12 Fotos möglich.';
-    out[k] = list.map(one); out[k + 'Hero'] = photos?.[k + 'Hero'] ? one(photos[k + 'Hero']) : null;
-    const wrong = [...out[k], out[k + 'Hero']].find(x => typeof x === 'string'); if (wrong) return wrong;
+    out[k] = list.map(one);
   }
+  for (const k of ['og', 'eg', 'building', 'buildingPhone', 'share']) out[k + 'Hero'] = photos?.[k + 'Hero'] ? one(photos[k + 'Hero']) : null;
+  const wrong = Object.values(out).flat().find(x => typeof x === 'string'); if (wrong) return wrong;
   return out;
 }
 
@@ -95,7 +102,7 @@ export function cleanLegal(l) {
   return out;
 }
 // Title and description for Google, per page. Empty ones are written by the site itself.
-export const GOOGLE = ['home', 'og', 'eg', 'mittagsbuffet', 'gruppen', 'reservieren', 'kontakt'];
+export const GOOGLE = ['home', 'og', 'eg', 'mittagsbuffet', 'gruppen', 'reservieren', 'kontakt', 'reservation', 'impressum', 'datenschutz', '404'];
 export function cleanGoogle(g) {
   const out = {};
   for (const k of GOOGLE) out[k] = Object.fromEntries([['title', 90], ['titleEn', 90], ['text', 300], ['textEn', 300]].map(([f, max]) => [f, text(g?.[k]?.[f], max).replace(/\n/g, ' ')]));

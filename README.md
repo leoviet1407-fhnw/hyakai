@@ -29,6 +29,7 @@ Environment variables, never files in this repository:
 - `src/templates.mjs`: all pages, German and English side by side. `src/style.css`: the look.
 - `src/booking-core.js` rules, `src/booking-app.js` API, `src/booking.js` guest and staff booking pages. The database makes a double booking impossible (`server/schema.sql`).
 - `src/menu.js`, `src/hours.js`, `src/texts.js`, `src/rules.js`: draw and check what the team can edit.
+- `src/words.js`: every button, label, message and e-mail in German and English, with the values the site fills in (`{name}`). A new text goes here, never straight into a template: the tests fail when a guest page shows a text or picture that cannot be pressed in the editor.
 - `src/editor.js`: "Website bearbeiten". It draws the real pages in the browser (`kit.js`, made by the build from the same templates) with `data-edit` marks; `src/editor-frame.js` runs inside that page view and reports what was pressed.
 - Changes are saved as drafts, then published together. The last 50 publications are kept, so the team can go back.
 - `server/site.mjs`: the whole site as one function, used by `npm start` and by Vercel.

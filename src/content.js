@@ -3,15 +3,16 @@ import { cleanMenu, cleanEvents } from './menu.js';
 import { cleanHours, cleanPartners, firstHours, known } from './hours.js';
 import { firstTexts, cleanTexts, cleanPhotos, firstLegal, cleanLegal, cleanGoogle } from './texts.js';
 import { cleanRules } from './rules.js';
+import { cleanWords, firstWords } from './words.js';
 
-export const PARTS = { og: cleanMenu, eg: cleanMenu, buffet: cleanMenu, events: cleanEvents, hours: cleanHours, rules: cleanRules, partners: cleanPartners, texts: cleanTexts, photos: cleanPhotos, legal: cleanLegal, google: cleanGoogle };
+export const PARTS = { og: cleanMenu, eg: cleanMenu, buffet: cleanMenu, events: cleanEvents, hours: cleanHours, rules: cleanRules, partners: cleanPartners, texts: cleanTexts, words: cleanWords, photos: cleanPhotos, legal: cleanLegal, google: cleanGoogle };
 // c = content/site.json, b = content/booking.json
 export function firstContent(c, b) {
   const { from = c.openingDate, maxGuests, cancelHours, leadMinutes, daysAhead, stayMinutes, lastStartBeforeClose } = b;
   return {
     og: c.floors.og.menu, eg: c.floors.eg.menu, buffet: c.floors.og.buffet.dishes, events: c.events, hours: firstHours(b), partners: c.partners ?? [],
     rules: { from, maxGuests, cancelHours, leadMinutes, daysAhead, stayMinutes, lastStartBeforeClose, og: b.floors.og.tables, eg: b.floors.eg.tables },
-    texts: firstTexts(c), photos: { og: [], eg: [], ogHero: null, egHero: null }, legal: firstLegal(c), google: {},
+    texts: firstTexts(c), words: firstWords(), photos: { og: [], eg: [], ogHero: null, egHero: null, buildingHero: null, buildingPhoneHero: null, shareHero: null }, legal: firstLegal(c), google: {},
   };
 }
 // saved: { og: …, texts: … }, only the parts the team has published. New fields that an older save does not know keep their first value.

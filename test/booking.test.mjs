@@ -9,6 +9,7 @@ import { zurichNow, starts, toTime } from '../src/booking-core.js';
 import { hoursHtml, partnersHtml, openingSpec, firstHours } from '../src/hours.js';
 import { textHtml, photosHtml } from '../src/texts.js';
 import { firstContent, liveContent, openItems, PARTS } from '../src/content.js';
+import { cleanWords, speak } from '../src/words.js';
 import { site } from '../src/templates.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -150,6 +151,13 @@ for (const kind of ['memory', ...(process.env.TEST_DATABASE_URL ? ['postgres'] :
     assert.equal((await save('google', { home: { title: 'Mein Titel' } })).version, 1);
     await call('POST', '/api/team/verwerfen', {}); assert.deepEqual((await inside()).stand, {});
   });
+  await t.test('own words reach the guest: messages and e-mails', async () => {
+    await save('words', { ...first.words, errName: 'Wie heissen Sie?', offSubject: 'Schade, {name}' }); await publish(); assert.deepEqual(Object.keys((await store.contents()).words.menu).sort(), ['errName', 'offSubject']);
+    assert.equal((await call('POST', '/api/reservieren', { etage: 'eg', datum: '2027-02-20', personen: 2, zeit: '18:00', email: 'a@b.ch', telefon: '0791234567' })).fehler, 'Wie heissen Sie?');
+    const r = await call('POST', '/api/reservieren', { etage: 'eg', datum: '2027-02-20', personen: 2, zeit: '18:00', name: 'Ada', email: 'ada@b.ch', telefon: '0791234567' }); assert.equal(r.http, 201, r.fehler); assert.match(r.ort, /Unten, EG/);
+    const m = mails.filter(m => m.to === 'ada@b.ch').at(-1); assert.match(m.text, /18:00 Uhr\n2 Personen\n\n/); assert.ok(!/\n{3}/.test(m.text)); assert.match(m.text, /Hyakai, Archplatz 2, 8400 Winterthur$/); assert.ok(!/[{}]/.test(m.text + m.subject));
+    await call('POST', '/api/reservation/stornieren', { token: r.token }); assert.equal(mails.filter(m => m.to === 'ada@b.ch').at(-1).subject, 'Schade, Ada');
+  });
   await t.test('photos', async () => {
     const bytes = Uint8Array.from([255, 216, 255, 224, 0, 200]), add = bild => call('POST', '/api/team/foto', { bild });
     const { id, http } = await add(Buffer.from(bytes).toString('base64')); assert.equal(http, 201);
@@ -180,13 +188,35 @@ test('Winterthur time, summer and winter', () => {
   assert.deepEqual(zurichNow(new Date('2027-02-01T23:30:00Z')), { day: '2027-02-02', min: 30 });
   assert.deepEqual(zurichNow(new Date('2027-07-01T10:00:00Z')), { day: '2027-07-01', min: 720 });
 });
-test('everything on the pages can be changed, and guests never see the editor marks', () => {
-  const d = liveContent(first, {}, cfg), draw = (lang, edit) => { const s = site({ c, d, logo: '', lang, edit, siteUrl: 'https://x.test/' }); return s.pages.filter(([k]) => !['team', 'karte', '404', 'reservation'].includes(k)).map(([k]) => s.full(k)); };
-  const marks = new Set(draw('de', true).flatMap(h => [...h.matchAll(/data-edit="([^"]+)"/g)].map(m => m[1])));
-  for (const k of Object.keys(first.texts).filter(k => !k.endsWith('En'))) assert.ok(marks.has('texts.' + k), k);
+const draw = (lang, edit, d = liveContent(first, {}, cfg)) => { const s = site({ c, d, logo: '', lang, edit, siteUrl: 'https://x.test/' }); return s.pages.filter(([k]) => !['team', 'karte'].includes(k)).map(([k]) => [k, s.full(k)]); };
+test('every text and picture guests see can be pressed in the editor', () => {
+  const VOID = /^(br|img|input|meta|link|source|path|circle|hr)$/, d = liveContent(first, { hours: { og: { mo: [['11:00', '14:00']] }, eg: { mo: [['11:00', '14:00']] }, closed: [] } }, cfg), marks = new Set();
+  for (const lang of ['de', 'en']) for (const state of [liveContent(first, {}, { ...cfg, placeholder: true }), d]) for (const [k, html] of draw(lang, true, state)) {
+    const inside = [];
+    for (const m of html.slice(html.indexOf('<body')).replace(/<script[^]*?<\/script>/g, '').matchAll(/<(\/?)([a-z0-9-]+)([^>]*?)(\/?)>|([^<]+)/gi)) {
+      const [, close, tag, attrs, alone, words] = m, on = /data-edit|class="(ed-tag|skip)"/.test(attrs ?? ''); for (const [, p] of (attrs ?? '').matchAll(/data-edit="([^"]+)"/g)) marks.add(p);
+      if (words) assert.ok(inside.some(Boolean) || !/\p{L}{2}/u.test(words) || words.trim() === 'Muster', `${lang}/${k}: ${words.trim()}`);
+      else if (close) inside.pop(); else if (tag === 'img') assert.ok(on || inside.some(Boolean), `${lang}/${k}: ${attrs}`); else if (!alone && !VOID.test(tag)) inside.push(on);
+    }
+  }
+  for (const k of Object.keys(first.texts).filter(k => !/En$|Alt$/.test(k))) assert.ok(marks.has('texts.' + k), k);
   for (const k of Object.keys(PARTS).filter(k => k !== 'google')) assert.ok([...marks].some(m => m.startsWith(k)), k);
-  for (const h of [...draw('de'), ...draw('en')]) assert.ok(!/data-edit|ed-add|undefined|\[object/.test(h));
   assert.ok(openItems(d).length > 5);
+});
+test('no word is left behind when the team changes all of them, also hidden ones', () => {
+  const mine = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, '§' + (String(v).match(/\{\w+\}/g) ?? []).join('')])), d = liveContent(first, { words: mine(first.words), texts: mine(first.texts), hours: { og: { mo: [['11:00', '14:00']] }, eg: {}, closed: ['2027-12-24'] } }, cfg);
+  for (const lang of ['de', 'en']) for (const [k, html] of draw(lang, false, d)) {
+    const body = html.slice(html.indexOf('<body')).replace(/<script[^]*?<\/script>/g, '');
+    assert.ok(!/data-edit|ed-add|ed-later|undefined|\[object|\{\w+\}/.test(body), k);
+    for (const [, name, v] of body.matchAll(/ (aria-label|title|alt|placeholder)="([^"]*)"/g)) assert.ok(!v || v.includes('§'), `${lang}/${k} ${name}: ${v}`);
+    for (const w of Object.values(first.words)) if (w.length > 12) assert.ok(!body.includes(w), `${lang}/${k}: ${w}`);
+  }
+});
+test('words: checks and fallbacks', () => {
+  assert.deepEqual(cleanWords(first.words), {}, 'only changes are kept'); assert.deepEqual(cleanWords({ reserve: ' Tisch  ', cancel: '', nope: 'x' }), { reserve: 'Tisch' });
+  assert.match(cleanWords({ clock: '{uhr}' }), /\{zeit\}/); assert.match(cleanWords({ mailText: 'Hallo' }), /\{reservation\}/);
+  assert.equal(speak({ reserve: '' }, 'de')('reserve'), 'Reservieren'); assert.equal(speak({ clock: '$& {zeit}' }, 'de')('clock', { zeit: '$1' }), '$& $1');
+  const html = draw('de', false, liveContent(first, { words: { reserve: '<b>x', goodToKnow: '</script><i>' } }, cfg)).map(x => x[1]).join(''); assert.ok(html.includes('&lt;b&gt;x') && !html.includes('</script><i>'));
 });
 test('content saved by the older editor still works', () => {
   const d = liveContent(first, { texts: { introTitle: 'Alt' }, photos: { og: [], eg: [] }, hours: { og: {}, eg: {}, closed: [] } }, cfg);

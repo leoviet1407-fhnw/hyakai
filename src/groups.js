@@ -1,6 +1,6 @@
 // Group requests: the guest's form, and the list of open requests on the team page.
 {
-  const { $, el, api, T, preview } = window.hyakai, form = $('grp-form'), list = $('team-groups');
+  const { $, el, api, T, W, preview } = window.hyakai, form = $('grp-form'), list = $('team-groups');
   if (form) {
     const done = $('grp-done'), msg = form.querySelector('.msg'), day = form.elements.datum;
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Zurich' }); day.min = today > day.dataset.from ? today : day.dataset.from;
@@ -8,8 +8,8 @@
       e.preventDefault(); msg.textContent = ''; const b = form.querySelector('.btn'); b.disabled = true;
       try {
         const r = await api('POST', '/api/anfrage', Object.fromEntries(new FormData(form)));
-        done.replaceChildren(el('h2', { textContent: T('Danke für Ihre Anfrage', 'Thank you for your request') }), el('p', { textContent: `${r.tag}, ${r.personen} ${T('Personen', 'guests')}` }),
-          el('p', { textContent: preview ? T('In dieser Vorschau wurde nichts verschickt.', 'Nothing was sent in this preview.') : T('Wir melden uns bei Ihnen. Ihr Tisch ist noch nicht reserviert.', 'We will get back to you. Your table is not reserved yet.') }));
+        done.replaceChildren(el('h2', { textContent: W('thanks') }), el('p', { textContent: `${r.tag}, ${W('persons', { anzahl: r.personen })}` }),
+          el('p', { textContent: preview ? T('In dieser Vorschau wurde nichts verschickt.', 'Nothing was sent in this preview.') : W('thanksText') }));
         form.reset(); form.hidden = true; done.hidden = false; done.focus();
       } catch (x) { msg.textContent = x.message; }
       b.disabled = false;

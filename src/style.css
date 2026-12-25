@@ -36,6 +36,8 @@ body{--head:72px;--title:288px;--room:min(clamp(230px,31vw,560px),max(180px,100s
 .edge{position:absolute;top:0;width:calc(100%*480/1600 + 1px);height:calc(100%*1000/975);background-size:100% 100%}.edge.l{right:calc(100% - 1px);background-image:url(facade-left.webp)}.edge.r{left:calc(100% - 1px);background-image:url(facade-right.webp)}.edge.lit{display:none}
 .scene{position:absolute;inset:0;transform-origin:0 0}
 .scene img{position:absolute;left:0;top:0;width:100%;height:auto}
+/* The team's own picture of the building: no separate lit floors, no edges. */
+.scene>picture:first-of-type img{object-fit:cover}.own-wide>picture:first-of-type img{height:calc(100%*1000/975)}@media(min-width:701px){.no-wide,.own-wide .edge{display:none}}@media(max-width:700px){.no-phone,.own-phone .edge{display:none!important}.own-phone>picture:first-of-type img{height:100%}}
 .floor{position:absolute;inset:0;transition:opacity .35s}
 .floor img,.edge.lit{animation:light 1.1s both ease-out}.floor.og img{animation-delay:.5s}.floor.eg img,.edge.lit{animation-delay:1.3s}
 @keyframes light{0%{opacity:0}35%{opacity:.65}48%{opacity:.35}100%{opacity:1}}

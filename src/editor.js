@@ -2,13 +2,13 @@
 // Everything goes into a draft first. Guests see it after "Veröffentlichen".
 {
   const box = document.getElementById('editor'), kit = window.hyakaiKit;
-  const { api, preview } = window.hyakai, el = (tag, props, ...kids) => window.hyakai.el(tag, props, ...kids.flat(9).filter(k => k != null && k !== false)), { base, PARTS, TEXTS, RULES, COMPANY } = kit;
-  const PAGES = [['home', 'Startseite'], ['thai-viet', 'og'], ['tapas-streetfood', 'eg'], ['mittagsbuffet', 'Mittagsbuffet'], ['gruppen', 'Gruppen'], ['reservieren', 'Reservieren'], ['kontakt', 'Kontakt'], ['impressum', 'Impressum'], ['datenschutz', 'Datenschutz']];
-  const NAMES = { og: 'Karte oben', eg: 'Karte unten', buffet: 'Buffet', events: 'Events', hours: 'Öffnungszeiten', rules: 'Tische und Reservationen', partners: 'Partner', texts: 'Texte und Kontakt', photos: 'Fotos', legal: 'Firma und Datenschutz', google: 'Google-Texte' };
+  const { api, preview } = window.hyakai, el = (tag, props, ...kids) => window.hyakai.el(tag, props, ...kids.flat(9).filter(k => k != null && k !== false)), { base, PARTS, TEXTS, WORDS, GROUPS, RULES, COMPANY } = kit;
+  const PAGES = [['home', 'Startseite'], ['thai-viet', 'og'], ['tapas-streetfood', 'eg'], ['mittagsbuffet', 'Mittagsbuffet'], ['gruppen', 'Gruppen'], ['reservieren', 'Reservieren'], ['kontakt', 'Kontakt'], ['impressum', 'Impressum'], ['datenschutz', 'Datenschutz'], ['reservation', 'Bestätigung und E-Mails'], ['404', 'Seite nicht gefunden']];
+  const NAMES = { og: 'Karte oben', eg: 'Karte unten', buffet: 'Buffet', events: 'Events', hours: 'Öffnungszeiten', rules: 'Tische und Reservationen', partners: 'Partner', texts: 'Texte und Kontakt', words: 'Knöpfe und Beschriftungen', photos: 'Fotos', legal: 'Firma und Datenschutz', google: 'Google-Texte' };
   const WEEK = [['mo', 'Montag'], ['di', 'Dienstag'], ['mi', 'Mittwoch'], ['do', 'Donnerstag'], ['fr', 'Freitag'], ['sa', 'Samstag'], ['so', 'Sonntag']];
   const first = kit.firstContent(base.c, base.b), photo = id => window.hyakaiPhoto ? window.hyakaiPhoto(id) : '/api/foto?id=' + id;
   let data, stand = {}, own = [], versions = [], undo = [], dirty = new Set(), problem = '', saving = null, timer;
-  let page = 'home', lang = 'de', device = matchMedia('(max-width:820px)').matches ? 'phone' : 'wide', open = '', ui, ready = false, fresh = null;
+  let page = 'home', lang = 'de', device = matchMedia('(max-width:820px)').matches ? 'phone' : 'wide', open = '', leads = '', ui, ready = false, fresh = null;
 
   // ---- drawing
   const clone = v => structuredClone(v), btn = (text, onclick, className = '', more) => el('button', { type: 'button', textContent: text, onclick, className, ...more });
@@ -77,7 +77,8 @@
   // ---- the panel beside the page
   function panel(title, ...kids) {
     ui.side.hidden = false; ui.side.scrollTop = 0;
-    ui.side.replaceChildren(el('div', { className: 'ed-head' }, el('h2', { textContent: title, tabIndex: -1 }), btn('Schliessen', () => show(''))), el('p', { className: 'ed-bad', hidden: true, role: 'alert' }), ...kids.flat(9).filter(Boolean));
+    const to = PAGES.find(p => p[0] === leads);
+    ui.side.replaceChildren(el('div', { className: 'ed-head' }, el('h2', { textContent: title, tabIndex: -1 }), btn('Schliessen', () => show(''))), el('p', { className: 'ed-bad', hidden: true, role: 'alert' }), ...(to && to[0] !== page ? [btn(`Seite «${data.texts[to[1] + 'Name'] ?? to[1]}» öffnen`, () => { goTo(to[0]); show(''); }, 'ed-wide')] : []), ...kids.flat(9).filter(Boolean));
     fit(); check(); const f = ui.side.querySelector('input:not([type=file]):not([type=checkbox]),textarea');
     if (f && !matchMedia('(pointer:coarse)').matches) f.focus(); else ui.side.querySelector('h2').focus();
   }
@@ -87,7 +88,8 @@
     if (Object.entries(item).some(([k, v]) => typeof v === 'string' && v && !['date', 'day'].includes(k)) || !list.includes(item)) return;
     list.splice(list.indexOf(item), 1); undo.pop(); touched(part);
   }
-  function show(path, scroll) {
+  function show(path, scroll, to = '') {
+    leads = to; // the page a pressed link would open
     if (path !== open) { tidy(); if (undo.length) undo.at(-1).key = null; }
     open = path; const p = path.split('.');
     if (!path) { ui.side.hidden = true; ui.side.replaceChildren(); fit(); }
@@ -95,14 +97,14 @@
     send({ select: open, show: scroll });
   }
   // One input. o: the object, k: its field.
-  function field(part, o, k, label, { max, long, type = 'text', hint, empty, min, step, options } = {}) {
+  function field(part, o, k, label, { max, long, type = 'text', hint, empty, emptyEn,  min, step, options } = {}) {
     const n = options ? el('select', {}, ...options.map(([value, text]) => el('option', { value, textContent: text }))) : el(long ? 'textarea' : 'input', { ...(long ? { rows: long } : { type }) });
     if (max && type === 'text') n.maxLength = max; if (type === 'number') Object.assign(n, { min, max, step, inputMode: 'numeric' }); if (type === 'price') { n.type = 'text'; n.inputMode = 'decimal'; }
     n.value = o[k] ?? ''; if (empty) n.placeholder = empty;
     n.oninput = () => { change(part, `${open}/${k}/${label}`, () => { o[k] = type === 'number' && n.value !== '' ? Number(n.value) : n.value; }); };
     return el('label', { className: 'ed-f' }, label, n, hint ? el('small', { textContent: hint }) : null);
   }
-  const both = (part, o, k, label, f = {}) => [field(part, o, k, label, f), field(part, o, k + 'En', label + ' auf Englisch', { ...f, hint: '', empty: 'Leer: wie Deutsch' })];
+  const both = (part, o, k, label, f = {}) => [field(part, o, k, label, f), field(part, o, k + 'En', label + ' auf Englisch', { ...f, hint: '', empty: f.emptyEn ?? 'Leer: wie Deutsch' })];
   const note = text => el('p', { textContent: text });
   const step = (part, fn, next) => { change(part, '', fn); show(next === undefined ? open : next, true); };
   // Move and delete, for entries in a list. to(n) is the path of the entry at place n.
@@ -116,17 +118,33 @@
   const items = rows => el('ul', { className: 'ed-list' }, ...rows.map(([title, sub, act, extra]) => { const b = btn('', act); b.append(title, ...(sub ? [el('small', { textContent: sub })] : [])); return el('li', {}, b, extra); }));
   const PAGE_OF = { og: 'thai-viet', eg: 'tapas-streetfood', buffet: 'mittagsbuffet', events: 'home', partners: 'home', hours: 'kontakt', rules: 'reservieren' };
   // The page on which a text can be seen, to go there from a list.
-  const TEXT_ON = { ogName: 'thai-viet', egName: 'tapas-streetfood', phone: 'kontakt', email: 'kontakt', instagram: 'kontakt', facebook: 'kontakt', contactText: 'kontakt', ogAbout: 'thai-viet', egAbout: 'tapas-streetfood', origin: 'thai-viet', allergens: 'thai-viet', buffetTitle: 'mittagsbuffet', buffetText: 'mittagsbuffet', buffetDays: 'mittagsbuffet', buffetHours: 'mittagsbuffet', buffetPrice: 'mittagsbuffet', buffetReserve: 'mittagsbuffet', groupsTitle: 'gruppen', groupsText: 'gruppen', reserveNote: 'reservieren', mailNote: 'reservieren' };
-  const pageFor = path => { const [a, b] = path.split('.'); return a === 'texts' ? TEXT_ON[b] ?? 'home' : a === 'photos' ? PAGE_OF[b] : a === 'legal' ? (b === 'company' ? 'impressum' : 'datenschutz') : PAGE_OF[a]; };
+  const TEXT_ON = { ogName: 'thai-viet', egName: 'tapas-streetfood', phone: 'kontakt', email: 'kontakt', instagram: 'kontakt', facebook: 'kontakt', contactText: 'kontakt', ogAbout: 'thai-viet', egAbout: 'tapas-streetfood', origin: 'thai-viet', allergens: 'thai-viet', buffetTitle: 'mittagsbuffet', buffetText: 'mittagsbuffet', buffetDays: 'mittagsbuffet', buffetHours: 'mittagsbuffet', buffetPrice: 'mittagsbuffet', buffetReserve: 'mittagsbuffet', groupsTitle: 'gruppen', groupsText: 'gruppen', reserveNote: 'reservieren', mailNote: 'reservation', ogWhere: 'thai-viet', egWhere: 'tapas-streetfood', ogShort: 'thai-viet', egShort: 'thai-viet', ogAlt: 'thai-viet', egAlt: 'tapas-streetfood', brand: 'kontakt', place: 'kontakt', street: 'kontakt', city: 'kontakt' };
+  // The fixed words that belong to a part, below its panel.
+  const related = group => [el('h3', { textContent: 'Beschriftungen in diesem Bereich' }), items(Object.entries(WORDS).filter(([, w]) => w.group === group).map(([k]) => [data.words[k] || WORDS[k].de, '', () => jump('words.' + k)]))];
+  const pageFor = path => { const [a, b] = path.split('.'); return a === 'texts' ? TEXT_ON[b] ?? 'home' : a === 'words' ? WORDS[b]?.page : a === 'photos' ? PAGE_OF[b] ?? 'home' : a === 'legal' ? (b === 'company' ? 'impressum' : 'datenschutz') : PAGE_OF[a]; };
   const jump = path => { const to = pageFor(path); if (to && to !== page) goTo(to); show(path, true); };
 
+  const plainText = v => v.replace(/\n+/g, ' ');
   const PANELS = {
+    // Buttons, labels, messages and e-mails. Without a key: all texts, with a search.
+    words([, k]) {
+      if (!k) {
+        const all = [...Object.keys(TEXTS).map(t => ({ path: 'texts.' + t, group: 'Texte und Kontakt', name: TEXTS[t].name, de: data.texts[t] ?? '', en: data.texts[t + 'En'] ?? '' })), ...Object.entries(WORDS).map(([key, w]) => ({ path: 'words.' + key, group: GROUPS[w.group][0], name: w.name ?? '', de: data.words[key] || w.de, en: data.words[key + 'En'] || w.en }))];
+        const list = el('div'), draw = q => { const hit = all.filter(x => !q || `${x.name} ${x.de} ${x.en}`.toLowerCase().includes(q.toLowerCase())), groups = [...new Set(hit.map(x => x.group))];
+          list.replaceChildren(...(hit.length ? groups.flatMap(g => [el('h3', { textContent: g }), items(hit.filter(x => x.group === g).map(x => [plainText(x.de) || 'Leer', x.name || (x.en !== x.de ? plainText(x.en) : ''), () => jump(x.path)]))]) : [note('Kein Text gefunden.')])); };
+        draw('');
+        return panel('Alle Texte', el('label', { className: 'ed-f' }, 'Text suchen', el('input', { type: 'search', placeholder: 'Zum Beispiel Reservieren', oninput: e => draw(e.target.value.trim()) })), list);
+      }
+      const w = WORDS[k], o = data.words;
+      panel(w.name ?? plainText(o[k] || w.de).slice(0, 60), w.note ? note(w.note) : null, both('words', o, k, 'Text', { max: w.long ? 3000 : 400, long: w.long ?? (w.de.length > 50 ? 4 : 0), empty: w.de, emptyEn: w.en, hint: w.holes.length ? `${w.holes.map(h => `{${h}}`).join(', ')} füllt die Website selbst aus.` : 'Gilt überall, wo diese Beschriftung steht.' }),
+        /personen|stunden/.test(w.holes.join()) ? btn('Zahl ändern: Tische und Reservationen', () => jump('rules'), 'ed-wide') : null, btn('Ursprünglichen Text zurückholen', () => step('words', () => { o[k] = w.de; o[k + 'En'] = w.en; }), 'ed-wide'), back('Alle Texte', 'words'));
+    },
     texts([, k]) { const f = TEXTS[k], t = data.texts, o = { max: f.max, long: f.long ? 5 : 0, hint: f.hint, empty: f.quiet ? 'Leer: wird nicht gezeigt' : f.need ? '' : 'Leer: folgt' }; panel(f.name, f.en ? both('texts', t, k, 'Text', o) : field('texts', t, k, 'Text', o)); },
     // Menus: og, eg, buffet · og.0 a section · og.0.2 a dish · og.0.+ a new one
     menu([part, s, i]) {
       const menu = data[part], name = part === 'buffet' ? 'Buffet' : `Karte ${data.texts[part + 'Name']}`;
       if (s === '+') return add(part, menu, { title: '', titleEn: '', items: [] }, `${part}.${menu.length}`);
-      if (s === undefined) return panel(name, items(menu.map((x, n) => [x.title || 'Ohne Titel', `${x.items.length} ${x.items.length === 1 ? 'Gericht' : 'Gerichte'}`, () => show(`${part}.${n}`, true)])), btn('Abschnitt hinzufügen', () => show(part + '.+'), 'ed-wide'));
+      if (s === undefined) return panel(name, items(menu.map((x, n) => [x.title || 'Ohne Titel', `${x.items.length} ${x.items.length === 1 ? 'Gericht' : 'Gerichte'}`, () => show(`${part}.${n}`, true)])), btn('Abschnitt hinzufügen', () => show(part + '.+'), 'ed-wide'), related(part === 'buffet' ? 'buffet' : 'menu'));
       const sec = menu[s]; if (!sec) return show('');
       if (i === '+') return add(part, sec.items, { name: '', nameEn: '', price: null, text: '', textEn: '', info: '', infoEn: '' }, `${part}.${s}.${sec.items.length}`);
       if (i === undefined) {
@@ -149,7 +167,7 @@
     events([, n]) {
       const list = data.events, day = d => new Date(d + 'T00:00:00Z').toLocaleDateString('de-CH', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
       if (n === '+') return add('events', list, { title: '', titleEn: '', date: '', time: '', floor: '', text: '', textEn: '' }, `events.${list.length}`);
-      if (n === undefined) return panel('Events', note('Vergangene Events verschwinden am nächsten Tag von selbst.'), items(list.map((e, i) => [e.title || 'Ohne Namen', e.date && day(e.date), () => show('events.' + i, true)])), btn('Event hinzufügen', () => show('events.+'), 'go ed-wide'), btn('Titel über den Events ändern', () => jump('texts.eventsTitle'), 'ed-wide'));
+      if (n === undefined) return panel('Events', note('Vergangene Events verschwinden am nächsten Tag von selbst.'), items(list.map((e, i) => [e.title || 'Ohne Namen', e.date && day(e.date), () => show('events.' + i, true)])), btn('Event hinzufügen', () => show('events.+'), 'go ed-wide'), btn('Titel über den Events ändern', () => jump('texts.eventsTitle'), 'ed-wide'), related('lists'));
       const e = list[n]; if (!e) return show('');
       panel(e.title || 'Neuer Event', both('events', e, 'title', 'Name', { max: 120 }), field('events', e, 'date', 'Datum', { type: 'date' }), field('events', e, 'time', 'Beginn (freiwillig)', { type: 'time' }), field('events', e, 'floor', 'Etage', { options: [['', 'Beide Etagen oder offen'], ['og', data.texts.ogName], ['eg', data.texts.egName]] }), both('events', e, 'text', 'Kurze Beschreibung', { max: 400, long: 3 }),
         el('div', { className: 'ed-tools' }, btn('Event löschen', () => step('events', () => list.splice(n, 1), 'events'), 'del')), back('Alle Events', 'events'));
@@ -157,7 +175,7 @@
     partners([, n]) {
       const list = data.partners;
       if (n === '+') return add('partners', list, { name: '', text: '', textEn: '', url: '' }, `partners.${list.length}`);
-      if (n === undefined) return panel('Partner', note('Ohne Partner ist der Bereich auf der Website ausgeblendet.'), items(list.map((p, i) => [p.name || 'Ohne Namen', p.url, () => show('partners.' + i, true)])), btn('Partner hinzufügen', () => show('partners.+'), 'go ed-wide'));
+      if (n === undefined) return panel('Partner', note('Ohne Partner ist der Bereich auf der Website ausgeblendet.'), items(list.map((p, i) => [p.name || 'Ohne Namen', p.url, () => show('partners.' + i, true)])), btn('Partner hinzufügen', () => show('partners.+'), 'go ed-wide'), btn('Titel über den Partnern ändern', () => jump('texts.partnersTitle'), 'ed-wide'), related('lists'));
       const p = list[n]; if (!p) return show('');
       panel(p.name || 'Neuer Partner', field('partners', p, 'name', 'Name', { max: 120 }), both('partners', p, 'text', 'Kurzer Text', { max: 300, long: 3 }), field('partners', p, 'url', 'Website', { max: 300, empty: 'https://' }), tools('partners', list, +n, 'Partner', i => 'partners.' + i, 'partners'), back('Alle Partner', 'partners'));
     },
@@ -170,7 +188,7 @@
       const dates = [...(h.closed ?? [])];
       panel('Öffnungszeiten', note('Leer heisst geschlossen. Website und Online-Reservationen richten sich danach.'), ...['og', 'eg'].flatMap(k => [el('h3', { textContent: data.texts[k + 'Name'] }), ...days(k), btn('Montag für Dienstag bis Freitag übernehmen', () => { change('hours', '', () => { for (const d of ['di', 'mi', 'do', 'fr']) h[k][d] = clone(h[k].mo ?? []); }); redo(); }, 'ed-wide')]),
         el('h3', { textContent: 'Geschlossene Tage' }), note('Zum Beispiel Feiertage oder Ferien.'), ...dates.map((d, i) => el('div', { className: 'ed-table' }, field('hours', h.closed, i, 'Datum', { type: 'date' }), btn('Löschen', () => { change('hours', '', () => h.closed.splice(i, 1)); redo(); }, 'del'))), btn('Geschlossenen Tag hinzufügen', () => { change('hours', '', () => { (h.closed ??= []).push(''); }); redo(); }, 'ed-wide'),
-        el('h3', { textContent: 'Tage mit anderen Zeiten' }), note('Gilt nur an diesem Datum.'), ...(h.special ?? []).map((s, i) => el('div', { className: 'ed-day' }, field('hours', s, 'day', 'Datum', { type: 'date' }), ...['og', 'eg'].flatMap(k => [el('b', { textContent: data.texts[k + 'Name'] }), ...spans(() => s[k] ?? [], v => { s[k] = v; }, `Tag ${i + 1}, ${data.texts[k + 'Name']}`)]), el('div', { className: 'ed-tools' }, btn('Diesen Tag löschen', () => { change('hours', '', () => h.special.splice(i, 1)); redo(); }, 'del')))), btn('Tag mit anderen Zeiten hinzufügen', () => { change('hours', '', () => { (h.special ??= []).push({ day: '', og: [], eg: [] }); }); redo(); }, 'ed-wide'));
+        el('h3', { textContent: 'Tage mit anderen Zeiten' }), note('Gilt nur an diesem Datum.'), ...(h.special ?? []).map((s, i) => el('div', { className: 'ed-day' }, field('hours', s, 'day', 'Datum', { type: 'date' }), ...['og', 'eg'].flatMap(k => [el('b', { textContent: data.texts[k + 'Name'] }), ...spans(() => s[k] ?? [], v => { s[k] = v; }, `Tag ${i + 1}, ${data.texts[k + 'Name']}`)]), el('div', { className: 'ed-tools' }, btn('Diesen Tag löschen', () => { change('hours', '', () => h.special.splice(i, 1)); redo(); }, 'del')))), btn('Tag mit anderen Zeiten hinzufügen', () => { change('hours', '', () => { (h.special ??= []).push({ day: '', og: [], eg: [] }); }); redo(); }, 'ed-wide'), related('hours'));
       ui.side.scrollTop = at;
     },
     rules() {
@@ -182,10 +200,14 @@
       ui.side.scrollTop = at;
     },
     photos([, k, n]) {
-      const p = data.photos, floor = data.texts[k + 'Name'], shown = f => el('img', { src: photo(f.id), alt: '' });
+      const p = data.photos, HOUSE = { building: 'Gebäude am Computer', buildingPhone: 'Gebäude auf dem Handy', share: 'geteilte Links' }, floor = HOUSE[k] ?? data.texts[k + 'Name'], shown = f => el('img', { src: photo(f.id), alt: '' });
       const about = f => both('photos', f, 'alt', 'Was ist auf dem Foto?', { max: 200, hint: 'Hilft blinden Gästen und Google.' }), rights = note('Verwenden Sie nur eigene Fotos oder solche mit Erlaubnis.');
       const pick = (text, multiple, done) => { const i = el('input', { type: 'file', accept: 'image/*', multiple }); i.onchange = async () => { i.disabled = true; try { const ids = []; for (const f of i.files) { toast('Foto wird hochgeladen …'); ids.push((await api('POST', '/api/team/foto', { bild: await shrink(f) })).id); } done(ids); } catch (e) { problem = e.message; state(); problem = ''; const b = ui.side.querySelector('.ed-bad'); if (b) { b.textContent = e.message; b.hidden = false; } if (e.code === 'anmelden') login(); i.disabled = false; } }; return el('label', { className: 'ed-file' }, text, i); };
-      if (n === 'hero') { const h = p[k + 'Hero']; return panel(`Grosses Bild ${floor}`, h ? shown(h) : note('Im Moment ist hier das Bild aus dem Gebäude zu sehen.'), h ? about(h) : null, pick(h ? 'Anderes Foto wählen' : 'Eigenes Foto wählen', false, ([id]) => step('photos', () => { p[k + 'Hero'] = { id, alt: `Blick ins Restaurant, ${floor}`, altEn: '' }; })), note('Am besten quer, mindestens 2000 Pixel breit. Es erscheint auch beim Zoom vom Gebäude auf die Etage.'), rights, h ? el('div', { className: 'ed-tools' }, btn('Wieder das Bild aus dem Gebäude zeigen', () => step('photos', () => { p[k + 'Hero'] = null; }), 'del')) : null); }
+      if (n === 'hero' && HOUSE[k]) {
+        const h = p[k + 'Hero'], what = { building: 'Quer, im Format 16 zu 10. Die Etagen liegen am besten am gleichen Ort wie jetzt, sonst passen die Knöpfe und der Zoom nicht. Mit einem eigenen Bild gehen die Lichter nicht mehr einzeln an.', buildingPhone: 'Hoch, im Format 13 zu 24. Die Etagen liegen am besten am gleichen Ort wie jetzt.', share: 'Dieses Bild erscheint, wenn jemand die Website zum Beispiel auf WhatsApp teilt. Quer, etwa 1200 mal 630 Pixel.' }[k];
+        return panel(`Bild ${floor}`, h ? shown(h) : note('Im Moment ist hier das Bild, das zur Website gehört.'), h ? about(h) : null, pick(h ? 'Anderes Bild wählen' : 'Eigenes Bild wählen', false, ([id]) => step('photos', () => { p[k + 'Hero'] = { id, alt: 'Das Restaurant in den Archhöfen', altEn: '' }; })), note(what), rights, h ? el('div', { className: 'ed-tools' }, btn('Wieder das ursprüngliche Bild zeigen', () => step('photos', () => { p[k + 'Hero'] = null; }), 'del')) : null, ...Object.entries(HOUSE).filter(([o]) => o !== k).map(([o, name]) => btn(`Bild ${name}`, () => show(`photos.${o}.hero`), 'ed-wide')));
+      }
+      if (n === 'hero') { const h = p[k + 'Hero']; return panel(`Grosses Bild ${floor}`, h ? shown(h) : note('Im Moment ist hier das Bild aus dem Gebäude zu sehen.'), h ? about(h) : both('texts', data.texts, k + 'Alt', 'Was ist auf dem Bild?', { max: 200, hint: 'Hilft blinden Gästen und Google.' }), pick(h ? 'Anderes Foto wählen' : 'Eigenes Foto wählen', false, ([id]) => step('photos', () => { p[k + 'Hero'] = { id, alt: `Blick ins Restaurant, ${floor}`, altEn: '' }; })), note('Am besten quer, mindestens 2000 Pixel breit. Es erscheint auch beim Zoom vom Gebäude auf die Etage.'), rights, h ? el('div', { className: 'ed-tools' }, btn('Wieder das Bild aus dem Gebäude zeigen', () => step('photos', () => { p[k + 'Hero'] = null; }), 'del')) : null); }
       if (n === '+' || n === undefined) return panel(`Fotos ${floor}`, el('p', { textContent: `${p[k].length} von 12 Fotos. Sie erscheinen über der Karte.` }), items(p[k].map((f, i) => [f.alt || 'Foto', '', () => show(`photos.${k}.${i}`, true)])), p[k].length < 12 ? pick('Fotos hochladen', true, ids => { const room = 12 - p[k].length, from = p[k].length; step('photos', () => p[k].push(...ids.slice(0, room).map(id => ({ id, alt: `Foto aus dem Restaurant, ${floor}`, altEn: '' }))), `photos.${k}.${from}`); }) : null, rights);
       const f = p[k][n]; if (!f) return show('');
       panel('Foto', shown(f), about(f), tools('photos', p[k], +n, 'Foto', i => `photos.${k}.${i}`, `photos.${k}`), back('Alle Fotos dieser Etage', `photos.${k}`));
@@ -199,7 +221,7 @@
       panel('Datenschutz', note('Lassen Sie den Text prüfen, bevor die Website für Gäste offen ist.'), el('label', { className: 'ed-check' }, c, 'Der Text ist geprüft. Der Hinweis «Entwurf» verschwindet.'), items(l.sections.map((s, i) => [s.title || 'Ohne Titel', s.text ? '' : 'Text fehlt', () => show('legal.s.' + i, true)])), btn('Abschnitt hinzufügen', () => show('legal.s.+'), 'ed-wide'));
     },
     google([, k = 'home']) {
-      const NAMES = { home: 'Startseite', og: data.texts.ogName, eg: data.texts.egName, mittagsbuffet: 'Mittagsbuffet', gruppen: 'Gruppen', reservieren: 'Reservieren', kontakt: 'Kontakt' };
+      const NAMES = { home: 'Startseite', og: data.texts.ogName, eg: data.texts.egName, mittagsbuffet: 'Mittagsbuffet', gruppen: 'Gruppen', reservieren: 'Reservieren', kontakt: 'Kontakt', reservation: 'Ihre Reservation', impressum: 'Impressum', datenschutz: 'Datenschutz', 404: 'Seite nicht gefunden' };
       const o = data.google[k] ??= { title: '', titleEn: '', text: '', textEn: '' }, auto = l => kit.site({ c: base.c, d: { ...live(), google: {} }, logo: '', lang: l, siteUrl: base.c.siteUrl }).auto[k], de = auto('de'), en = auto('en');
       panel('Texte für Google', note('So erscheint die Seite in der Google-Suche. Leere Felder füllt die Website selbst.'), el('label', { className: 'ed-f' }, 'Seite', el('select', { onchange: e => show('google.' + e.target.value) }, ...Object.entries(NAMES).map(([v, t]) => el('option', { value: v, textContent: t, selected: v === k })))),
         field('google', o, 'title', 'Titel', { max: 90, empty: de.title, hint: 'Am besten höchstens 60 Zeichen.' }), field('google', o, 'titleEn', 'Titel auf Englisch', { max: 90, empty: en.title }), field('google', o, 'text', 'Beschreibung', { max: 300, long: 4, empty: de.text, hint: 'Am besten höchstens 160 Zeichen.' }), field('google', o, 'textEn', 'Beschreibung auf Englisch', { max: 300, long: 4, empty: en.text }));
@@ -207,9 +229,9 @@
     // ---- the editor's own panels
     menue() {
       const t = data.texts, g = (title, rows) => [el('h3', { textContent: title }), items(rows.map(([name, path]) => [name, '', () => jump(path)]))], left = kit.openItems(live()).length;
-      panel('Menü', items([[`Noch offen (${left})`, 'Was Gäste noch als «folgt» sehen', () => show('offen')], ['Frühere Versionen', 'Zu einem älteren Stand zurückgehen', () => show('versionen')], ['Zu den Reservationen', '', async () => { if (dirty.size && !await save()) return; location.href = box.dataset.team; }]]),
-        g('Karten', [[t.ogName, 'og'], [t.egName, 'eg'], ['Buffet', 'buffet']]), g('Betrieb', [['Öffnungszeiten und Feiertage', 'hours'], ['Tische und Reservationen', 'rules']]), g('Inhalte', [['Events', 'events'], ['Partner', 'partners'], [`Fotos ${t.ogName}`, 'photos.og'], [`Fotos ${t.egName}`, 'photos.eg'], [`Grosses Bild ${t.ogName}`, 'photos.og.hero'], [`Grosses Bild ${t.egName}`, 'photos.eg.hero']]),
-        g('Kontakt und Rechtliches', [['Telefon', 'texts.phone'], ['E-Mail', 'texts.email'], ['Instagram', 'texts.instagram'], ['Facebook', 'texts.facebook'], ['Zusatz in der Bestätigung per E-Mail', 'texts.mailNote'], ['Angaben zur Firma', 'legal.company'], ['Datenschutz', 'legal.checked'], ['Texte für Google', 'google']]));
+      panel('Menü', items([['Alle Texte', 'Jeden Text auf der Website suchen und ändern', () => show('words')], [`Noch offen (${left})`, 'Was Gäste noch als «folgt» sehen', () => show('offen')], ['Frühere Versionen', 'Zu einem älteren Stand zurückgehen', () => show('versionen')], ['Zu den Reservationen', '', async () => { if (dirty.size && !await save()) return; location.href = box.dataset.team; }]]),
+        g('Karten', [[t.ogName, 'og'], [t.egName, 'eg'], ['Buffet', 'buffet']]), g('Betrieb', [['Öffnungszeiten und Feiertage', 'hours'], ['Tische und Reservationen', 'rules']]), g('Inhalte', [['Events', 'events'], ['Partner', 'partners'], [`Fotos ${t.ogName}`, 'photos.og'], [`Fotos ${t.egName}`, 'photos.eg'], [`Grosses Bild ${t.ogName}`, 'photos.og.hero'], [`Grosses Bild ${t.egName}`, 'photos.eg.hero'], ['Bild des Gebäudes', 'photos.building.hero'], ['Bild für geteilte Links', 'photos.share.hero']]),
+        g('Kontakt und Rechtliches', [['Name des Restaurants', 'texts.brand'], ['Gebäude', 'texts.place'], ['Strasse', 'texts.street'], ['Ort', 'texts.city'], ['Telefon', 'texts.phone'], ['E-Mail', 'texts.email'], ['Instagram', 'texts.instagram'], ['Facebook', 'texts.facebook'], ['E-Mail: Bestätigung', 'words.mailText'], ['E-Mail: Stornierung', 'words.offText'], ['Zusatz in der Bestätigung per E-Mail', 'texts.mailNote'], ['Angaben zur Firma', 'legal.company'], ['Datenschutz', 'legal.checked'], ['Texte für Google', 'google']]));
     },
     offen() { const l = kit.openItems(live()); panel('Noch offen', l.length ? [note('Diese Angaben sehen Gäste noch als «folgt» oder als Beispiel.'), items(l.map(([name, path]) => [name, '', () => jump(path)]))] : note('Alles ist ausgefüllt.'), back('Zurück zum Menü', 'menue')); },
     versionen() {
@@ -265,7 +287,7 @@
     addEventListener('message', e => {
       if (e.source !== ui.frame.contentWindow || e.data?.hyakai !== 'frame') return; const m = e.data;
       if (m.ready) { ready = true; send({ select: open, show: true }); redraw(); }
-      else if (m.edit) show(m.edit); else if (m.page) goTo(m.page.split('?')[0]); else if (m.lang) { lang = m.lang; ui.lang.draw(); load(); }
+      else if (m.edit) show(device === 'phone' ? m.edit.replace('photos.building.', 'photos.buildingPhone.') : m.edit, false, m.to); else if (m.page) goTo(m.page.split('?')[0]); else if (m.lang) { lang = m.lang; ui.lang.draw(); load(); }
     });
     addEventListener('keydown', e => { if (e.key === 'Escape' && !ui.side.hidden ) show(''); });
     addEventListener('beforeunload', e => { if (!preview && dirty.size) e.preventDefault(); });

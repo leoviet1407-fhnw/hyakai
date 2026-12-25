@@ -29,8 +29,11 @@
   });
   addEventListener('click', e => {
     e.preventDefault(); e.stopPropagation();
-    const n = e.target.closest('[data-edit]'); if (n) return tell({ edit: n.dataset.edit });
-    const link = e.target.closest('a[href]'), to = link?.getAttribute('href') ?? '';
+    const link = e.target.closest('a[href]'), to = link?.getAttribute('href') ?? '', floor = e.target.closest('.hit a');
+    // A button or link with one text in it: pressing its edge means that text too.
+    const inside = e.target.closest('a[href],button,.btn')?.querySelectorAll('[data-edit]') ?? [];
+    let n = e.target.closest('[data-edit]'); if (inside.length === 1 && !(n && link?.contains(n))) n = inside[0];
+    if (n && !floor) return tell({ edit: n.dataset.edit, to: link?.matches('.lang') ? '' : /^#./.test(to) ? to.slice(1).split('?')[0] : '' });
     if (link?.matches('.lang')) tell({ lang: link.dataset.lang }); else if (/^#./.test(to)) tell({ page: to.slice(1) });
   }, true);
   addEventListener('submit', e => e.preventDefault(), true);

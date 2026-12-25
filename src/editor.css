@@ -2,9 +2,11 @@
 [data-edit]{cursor:pointer}
 [data-edit]:hover,[data-edit]:focus-visible{outline:2px dashed var(--amber);outline-offset:3px}
 [data-edit].ed-on{outline:3px solid var(--amber);outline-offset:3px}
-.room[data-edit]:hover,.room[data-edit].ed-on,.photos li:hover,.photos li.ed-on{outline-offset:-3px}
+.stage[data-edit]:hover,.stage[data-edit].ed-on,.room[data-edit]:hover,.room[data-edit].ed-on,.photos li:hover,.photos li.ed-on{outline-offset:-3px}
 .ed-add{display:inline-block;min-height:44px;margin:12px 0;padding:8px 16px;border:2px dashed var(--amber);background:var(--black);color:var(--white);font:600 16px/1.3 Manrope,sans-serif;cursor:pointer}
 .photos .ed-add{display:block;margin:16px auto}
+.ed-later{margin:40px 0 0;padding:20px;border:2px dashed var(--amber)}.ed-later li{margin:10px 0}.ed-later .link{text-decoration:underline}.ed-later .ticket{margin-top:12px}.ed-tag{margin:0 0 8px;font:700 15px/1.3 Manrope,sans-serif}.ed-mail{margin:16px 0;padding:16px;background:#fff;color:var(--ink)}.ed-mail h3{margin:0 0 10px;font:700 17px/1.4 Manrope,sans-serif}.ed-mail p{margin:0;max-width:none;overflow-wrap:anywhere}
+.stage .ed-add{position:absolute;z-index:4;top:8px;right:8px;margin:0}@media(max-width:700px){.stage .ed-add{top:52px}}
 /* The editor around it. */
 #editor{position:fixed;inset:0;z-index:40;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);background:#2a2422;color:var(--white);font:500 16px/1.45 Manrope,sans-serif}
 #editor>p{margin:auto;padding:24px;text-align:center;font-size:18px}#editor a{color:inherit}

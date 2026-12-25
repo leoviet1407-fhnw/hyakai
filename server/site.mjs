@@ -7,6 +7,7 @@ import { postgresStore } from './store-postgres.mjs';
 import { memoryStore } from '../src/store-memory.js';
 import { teamLogin } from './team.mjs';
 import { PARTS, liveContent } from '../src/content.js';
+import { speak } from '../src/words.js';
 import { site as pages } from '../src/templates.mjs';
 import { site, base, first, logo } from './config.mjs';
 
@@ -38,12 +39,12 @@ export function createSite(env, { siteUrl, onPool }) {
     try { const all = await within(contents(), 6000); last = Object.fromEntries(Object.keys(PARTS).filter(k => all[k]).map(k => [k, all[k].menu])); } catch (e) { console.error('contents:', e.message); }
     const draw = l => pages({ c: site, d: liveContent(first, last, base), logo, lang: l, release, siteUrl: site.siteUrl });
     const s = draw(lang), found = s.pages.find(([k]) => k !== '404' && s.file(k) === name);
-    return new Response(found ? s.full(found[0]) : draw('de').full('404'), { status: found ? 200 : 404, headers: { 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-frame-options': 'DENY' } });
+    return new Response(s.full(found ? found[0] : '404'), { status: found ? 200 : 404, headers: { 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-frame-options': 'DENY' } });
   }
   async function respond(request, { ip } = {}) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) {
-      let app; try { app = await open(); } catch (e) { console.error('database:', e.message); return Response.json({ code: 'server', fehler: url.searchParams.get('lang') === 'en' ? 'That did not work. Please try again or call us.' : 'Das hat nicht geklappt. Bitte versuchen Sie es noch einmal oder rufen Sie uns an.' }, { status: 503 }); }
+      let app; try { app = await open(); } catch (e) { console.error('database:', e.message); return Response.json({ code: 'server', fehler: speak(last.words, url.searchParams.get('lang') === 'en' ? 'en' : 'de')('errServer') }, { status: 503 }); }
       return app.handle(request, { ip });
     }
     if (url.pathname === '/robots.txt') return new Response(release ? `User-agent: *\nDisallow: /api/\n\nSitemap: ${site.siteUrl}sitemap.xml\n` : 'User-agent: *\nDisallow: /\n', { headers: { 'content-type': 'text/plain' } });
@@ -55,7 +56,7 @@ export function createSite(env, { siteUrl, onPool }) {
       return new Response(await readFile(file), { headers: { 'content-type': types[ext], 'x-content-type-options': 'nosniff', ...(/webp|woff2|jpg/.test(ext) && { 'cache-control': 'public, max-age=600, stale-while-revalidate=86400' }) } });
     } catch (e) {
       if (!['ENOENT', 'EISDIR', 'ENOTDIR'].includes(e.code) && !/outside|URI/.test(e.message)) console.error(e);
-      return page('404.html', 'de');
+      return page('404.html', en ? 'en' : 'de');
     }
   }
   return { respond, open };

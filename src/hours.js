@@ -2,6 +2,7 @@
 // Hours: { og: { mo: [['11:30','14:00'], …], …, so: [] }, eg: …, closed: ['2027-12-24'], special: [{ day, og: [[…]], eg: [] }] }. A floor without any times is not confirmed yet.
 import { DAYS, isDay, toMin, starts } from './booking-core.js';
 import { esc } from './menu.js';
+import { speak } from './words.js';
 const WEEK = [...DAYS.slice(1), DAYS[0]];
 const NAMES = { de: ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], en: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] };
 export const known = week => !!week && WEEK.some(d => week[d]?.length);
@@ -12,20 +13,20 @@ export const outside = (cfg, r) => !starts({ ...cfg, lastStartBeforeClose: 0 }, 
 
 const niceDate = (d, lang) => new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'de-CH', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
 // kind 'today': one short line for the top of a floor page, leading to all hours. kind 'week': all days, equal neighbours together.
-export function hoursHtml(h, floor, kind, lang, { today, from, contact }) {
-  const T = (de, en) => lang === 'en' ? en : de, week = h[floor], title = T('Öffnungszeiten', 'Opening hours');
-  if (!known(week)) return `${title}: <em class="tbc">${T('folgt', 'to follow')}</em>`;
-  const times = day => day?.length ? day.map(([a, b]) => `${esc(a)} ${T('bis', 'to')} ${esc(b)}`).join(', ') : T('geschlossen', 'closed');
+export function hoursHtml(h, floor, kind, lang, { today, from, contact, say = speak({}, lang) }) {
+  const w = (k, vars) => esc(say(k, vars)), week = h[floor], title = w('openingHours');
+  if (!known(week)) return `${title}: <em class="tbc">${w('tbc')}</em>`;
+  const times = day => day?.length ? day.map(([a, b]) => `${esc(a)} ${w('to')} ${esc(b)}`).join(', ') : w('closed');
   const other = h.special ?? [];
   if (kind === 'today') {
-    const text = today < from ? `${T('Ab', 'Open from')} ${niceDate(from, lang)}${T(' geöffnet', '')}`
-      : `${T('Heute', 'Today')}: ${times(h.closed.includes(today) ? [] : other.find(s => s.day === today)?.[floor] ?? week[DAYS[new Date(today + 'T00:00:00Z').getUTCDay()]])}`;
-    return `<a href="${contact}" title="${T('Alle Öffnungszeiten', 'All opening hours')}">${text}</a>`;
+    const text = today < from ? w('openFrom', { datum: niceDate(from, lang) })
+      : say('today', { zeiten: times(h.closed.includes(today) ? [] : other.find(s => s.day === today)?.[floor] ?? week[DAYS[new Date(today + 'T00:00:00Z').getUTCDay()]]) });
+    return `<a href="${contact}" title="${w('allHours')}">${text}</a>`;
   }
   const rows = [];
   WEEK.forEach((d, n) => { const t = times(week[d]), last = rows.at(-1); if (last?.t === t) last.to = n; else rows.push({ from: n, to: n, t }); });
   const N = NAMES[lang === 'en' ? 'en' : 'de'], shut = h.closed.filter(d => d >= today).sort(), changed = other.filter(s => s.day >= today && !h.closed.includes(s.day));
-  return `<ul class="week" aria-label="${title}">${rows.map(r => `<li><span>${N[r.from]}${r.to > r.from ? ` ${T(r.to === r.from + 1 ? 'und' : 'bis', r.to === r.from + 1 ? 'and' : 'to')} ${N[r.to]}` : ''}</span><span>${r.t}</span></li>`).join('')}</ul>${shut.length ? `<p>${T('Geschlossen am', 'Closed on')} ${shut.map(d => niceDate(d, lang)).join(', ')}</p>` : ''}${changed.map(s => `<p>${niceDate(s.day, lang)}: ${times(s[floor])}</p>`).join('')}`;
+  return `<ul class="week" aria-label="${title}">${rows.map(r => `<li><span>${N[r.from]}${r.to > r.from ? ` ${w(r.to === r.from + 1 ? 'and' : 'to')} ${N[r.to]}` : ''}</span><span>${r.t}</span></li>`).join('')}</ul>${shut.length ? `<p>${w('closedOn', { daten: shut.map(d => niceDate(d, lang)).join(', ') })}</p>` : ''}${changed.map(s => `<p>${niceDate(s.day, lang)}: ${times(s[floor])}</p>`).join('')}`;
 }
 // Hours for search engines: the time in which at least one floor is open.
 export function openingSpec(h) {
@@ -77,9 +78,9 @@ export function cleanHours(h) {
 }
 
 // Partners. Without any there is no section; blanks are empty sample entries, only for the preview.
-export function partnersHtml(partners, lang, { blanks = 0, title, edit } = {}) {
+export function partnersHtml(partners, lang, { blanks = 0, title, edit, say = speak({}, lang) } = {}) {
   const T = (de, en) => lang === 'en' ? en : de, mark = n => edit ? ` data-edit="partners.${n}"` : '';
-  const items = partners.map((p, n) => `<li${mark(n)}><h3>${esc(p.name)}</h3>${p.text ? `<p>${esc((lang === 'en' && p.textEn) || p.text)}</p>` : ''}${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${T('Zur Website', 'Visit website')}<span class="skip"> ${esc(p.name)}</span></a>` : ''}</li>`);
+  const items = partners.map((p, n) => `<li${mark(n)}><h3>${esc(p.name)}</h3>${p.text ? `<p>${esc((lang === 'en' && p.textEn) || p.text)}</p>` : ''}${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(say('toWebsite'))}<span class="skip"> ${esc(p.name)}</span></a>` : ''}</li>`);
   for (let n = 0; n < blanks; n++) items.push(`<li${mark('+')}><h3>${T('Name des Partners', 'Name of the partner')}</h3><p><em class="tbc">${T('folgt', 'to follow')}</em></p></li>`);
   return items.length || edit ? `<section class="partners"><div class="in"><h2>${title ?? T('Unsere Partner', 'Our partners')}</h2><ul>${items.join('')}</ul>${edit ? `<button type="button" class="ed-add"${mark('+')}>Partner hinzufügen</button>` : ''}</div></section>` : '';
 }
