@@ -14,8 +14,10 @@ create table if not exists attempts (key text not null, at timestamptz not null 
 create index if not exists attempts_key on attempts (key, at);
 -- Group requests from guests; the team marks them as done.
 create table if not exists requests (id uuid primary key, data jsonb not null, done boolean not null default false, created_at timestamptz not null default now());
--- Menus saved by the team, one row per floor and one for the buffet. The version stops two people from overwriting each other.
+-- What the team can change, one row per part (menus, texts, hours, …) and one per unpublished draft. The version stops two people from overwriting each other.
 create table if not exists menus (floor text primary key, version int not null, menu jsonb not null, updated_at timestamptz not null default now());
 -- Photos added by the team, already made smaller.
 create table if not exists photos (id uuid primary key, data bytea not null, created_at timestamptz not null default now());
 create table if not exists settings (key text primary key, value text not null);
+-- What was live after each publication, so the team can go back. The newest 50 are kept.
+create table if not exists versions (id serial primary key, created_at timestamptz not null default now(), changed jsonb not null, content jsonb not null);

@@ -1,5 +1,5 @@
 // Keeps bookings in memory. Used by the preview and the tests; `save` lets the preview remember them on this device.
-export function memoryStore({ list = [], save = () => {}, saved = {}, keepMenus = () => {}, groups = [], keepGroups = () => {}, photos = {}, keepPhotos = () => {} } = {}) {
+export function memoryStore({ list = [], save = () => {}, saved = {}, keepMenus = () => {}, groups = [], keepGroups = () => {}, photos = {}, keepPhotos = () => {}, versions = [], keepVersions = () => {} } = {}) {
   const slots = new Map(), hits = new Map(), key = (r, s) => `${r.floor}|${r.day}|${r.table}|${s}`;
   for (const r of list) if (r.status === 'bestaetigt') for (const s of r.slots) slots.set(key(r, s), r.id);
   return {
@@ -16,8 +16,23 @@ export function memoryStore({ list = [], save = () => {}, saved = {}, keepMenus 
       r.status = 'storniert'; r.slots.forEach(s => slots.delete(key(r, s))); save(list); return true;
     },
     async day(d) { return list.filter(r => r.day === d).sort((a, b) => a.start - b.start || a.table.localeCompare(b.table)); },
-    async menu(floor) { return saved[floor]; },
+    async upcoming(d) { return list.filter(r => r.day >= d && r.status === 'bestaetigt').sort((a, b) => a.day.localeCompare(b.day) || a.start - b.start); },
+    // Contents: one entry per part, { og: { version, menu } }. Drafts have the same names with 'draft:' in front.
+    async contents() { return structuredClone(saved); },
     async saveMenu(floor, menu, version) { if ((saved[floor]?.version ?? 0) !== version) return 0; saved[floor] = { version: version + 1, menu }; keepMenus(saved); return version + 1; },
+    async drop(floor, version) { if ((saved[floor]?.version ?? 0) !== version) return false; delete saved[floor]; keepMenus(saved); return true; },
+    // Puts the drafts live, all or none, and remembers the result as a version. drafts: { og: its version }, parts: { og: content }.
+    async publish(parts, drafts, changed) {
+      if (Object.entries(drafts).some(([k, v]) => (saved['draft:' + k]?.version ?? 0) !== v)) return false;
+      const live = () => Object.fromEntries(Object.entries(saved).filter(([k]) => !k.startsWith('draft:')).map(([k, v]) => [k, v.menu]));
+      const add = what => versions.push({ id: (versions.at(-1)?.id ?? 0) + 1, at: new Date().toISOString(), changed: what, content: structuredClone(live()) });
+      if (!versions.length) add([]);
+      for (const k in parts) { saved[k] = { version: (saved[k]?.version ?? 0) + 1, menu: parts[k] }; delete saved['draft:' + k]; }
+      add(changed); versions.splice(0, versions.length - 50); keepMenus(saved); keepVersions(versions); return true;
+    },
+    async versions() { return versions.map(({ content, ...v }) => v).reverse(); },
+    async version(id) { return versions.find(v => v.id === id)?.content; },
+    async usedText() { return JSON.stringify([saved, versions]); },
     async addPhoto(id, data) { photos[id] = data; keepPhotos(photos); },
     async photo(id) { return photos[id]; },
     async keepPhotos(ids) { for (const id in photos) if (!ids.includes(id)) delete photos[id]; keepPhotos(photos); },

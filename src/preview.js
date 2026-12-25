@@ -8,12 +8,12 @@
     document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#' + id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     if (!first) { scrollTo({ top: 0, behavior: 'instant' }); v.focus({ preventScroll: true }); }
     const floor = { 'og-page': 'og', 'eg-page': 'eg' }[v.dataset.body];
-    window.hyakaiMenus();
     dispatchEvent(new CustomEvent('hyakai:view', { detail: id }));
     if (id === 'home' || v === views[0]) window.hyakaiHome?.();
     try { sessionStorage.setItem('from', floor || ''); } catch { /* private mode */ }
   };
   addEventListener('hashchange', () => {
+    if (window.hyakaiStale && location.hash !== '#karte') { location.reload(); return; } // something was published: draw all pages again
     let lift; try { lift = sessionStorage.getItem('lift'); sessionStorage.removeItem('lift'); } catch { /* private mode */ }
     if (lift && document.startViewTransition) document.startViewTransition(() => show(false, true)); else show();
   });

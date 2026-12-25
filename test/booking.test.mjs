@@ -8,16 +8,20 @@ import { menuHtml, buffetHtml, eventsHtml } from '../src/menu.js';
 import { zurichNow, starts, toTime } from '../src/booking-core.js';
 import { hoursHtml, partnersHtml, openingSpec, firstHours } from '../src/hours.js';
 import { textHtml, photosHtml } from '../src/texts.js';
+import { firstContent, liveContent, openItems, PARTS } from '../src/content.js';
+import { site } from '../src/templates.mjs';
+import { readFileSync } from 'node:fs';
 
 const all = d => Object.fromEntries(['so', 'mo', 'di', 'mi', 'do', 'fr', 'sa'].map(k => [k, d]));
 const cfg = { from: '2027-02-01', stayMinutes: 120, lastStartBeforeClose: 90, stepMinutes: 15, maxGuests: 6, leadMinutes: 60, daysAhead: 90, cancelHours: 3, closedDays: ['2027-02-10'],
   floors: { og: { hours: { ...all([['17:30', '22:00']]), mo: [] }, tables: [{ id: 'O1', seats: 2 }, { id: 'O2', seats: 4 }] }, eg: { hours: all([['17:00', '22:00']]), tables: [{ id: 'E1', seats: 8 }] } } };
+const c = JSON.parse(readFileSync(new URL('../content/site.json', import.meta.url))), first = firstContent(c, cfg);
 const secret = 'x'.repeat(32), password = 'lang-genug-123';
 
 for (const kind of ['memory', ...(process.env.TEST_DATABASE_URL ? ['postgres'] : [])]) test(kind, async t => {
   const store = kind === 'memory' ? memoryStore() : await postgresStore(process.env.TEST_DATABASE_URL);
   let now = { day: '2027-02-02', min: 600 }; const mails = [];
-  const app = createApp({ cfg, names: { de: { og: 'OG', eg: 'EG' }, en: { og: 'First floor', eg: 'Ground floor' } }, menus: { og: [{ title: 'Thai', items: [] }], eg: [{ title: 'Tapas', items: [] }], buffet: [{ title: 'Buffet', items: [] }], events: [], hours: firstHours(cfg), partners: [], texts: {}, photos: { og: [], eg: [] } }, store, mail: async m => { mails.push(m); }, notify: 'team@example.ch', siteUrl: 'https://x.test/', team: teamLogin({ password, secret }), clock: () => now });
+  const app = createApp({ base: cfg, first, store, mail: async m => { mails.push(m); }, notify: 'team@example.ch', siteUrl: 'https://x.test/', team: teamLogin({ password, secret }), clock: () => now });
   let ip = 0, cookie = '';
   const call = async (method, path, body, o = {}) => { const r = await app(new Request('https://x.test' + path, { method, headers: { ...(body && { 'content-type': o.type ?? 'application/json' }), ...(cookie && { cookie }) }, body: body && JSON.stringify(body) }), { ip: o.ip ?? String(ip++) }); return { http: r.status, headers: r.headers, ...(await r.json()) }; };
   const guest = { etage: 'og', datum: '2027-02-03', zeit: '19:00', personen: 2, name: 'Test', email: 'a@example.ch', telefon: '052 000 00 00' };
@@ -91,65 +95,100 @@ for (const kind of ['memory', ...(process.env.TEST_DATABASE_URL ? ['postgres'] :
     const was = cookie; cookie = ''; assert.equal((await call('GET', '/api/team/anfragen')).http, 401); assert.equal((await call('POST', '/api/team/anfrage-erledigt', { id: one[0].id })).http, 401); cookie = was;
     await call('POST', '/api/team/anfrage-erledigt', { id: one[0].id }); assert.equal((await call('GET', '/api/team/anfragen')).anfragen.length, 0);
   });
-  await t.test('team changes the opening hours, and reservations follow', async () => {
-    const save = (karte, version, etage = 'hours') => call('POST', '/api/team/karte', { etage, version, karte });
-    const free = async day => (await call('GET', `/api/zeiten?etage=og&datum=${day}&personen=2`)).zeiten;
-    const { menu } = (await call('GET', '/api/team/karte')).hours; assert.ok((await free('2027-04-07')).includes('17:30')); assert.deepEqual(await free('2027-04-05'), []);
-    const held = await call('POST', '/api/reservieren', { ...guest, etage: 'og', datum: '2027-04-07', zeit: '20:00', personen: 2 }); assert.equal(held.http, 201);
-    menu.og.mi = [['17:00', '19:00'], ['', '']]; menu.og.mo = [['22:00', '01:00']]; menu.closed = ['2027-04-08', ''];
-    const r = await save(menu, 0); assert.equal(r.version, 1); assert.equal(r.ausserhalb.length, 1); assert.match(r.ausserhalb[0], /7\. April 2027, 20:00/);
-    assert.deepEqual(await free('2027-04-07'), ['17:00', '17:15', '17:30']); assert.deepEqual(await free('2027-04-08'), []); assert.equal((await free('2027-04-05')).at(-1), '23:30');
-    assert.equal((await call('POST', '/api/reservieren', { ...guest, etage: 'og', datum: '2027-04-08', zeit: '18:00', personen: 2 })).code, 'zeit');
-    for (const d of [[['11:00', '']], [['11:10', '14:00']], [['14:00', '11:00']], [['11:00', '15:00'], ['14:00', '18:00']], 'x', [['25:00', '26:00']]]) assert.equal((await save({ ...menu, og: { ...menu.og, di: d } }, 1)).code, 'karte', JSON.stringify(d));
-    assert.equal((await save({ ...menu, closed: ['2027-02-30'] }, 1)).code, 'karte');
-    const see = (kind, today, lang = 'de') => hoursHtml(r.menu, 'og', kind, lang, { today, from: '2027-02-01', contact: 'k' });
-    assert.match(see('today', '2027-04-07'), />Heute: 17:00 bis 19:00/); assert.match(see('today', '2027-04-08'), /geschlossen/); assert.match(see('today', '2027-01-02'), /Ab 1\. Februar 2027 geöffnet/); assert.match(see('week', '2027-04-07', 'en'), /Closed on 8 April 2027/); assert.match(see('week', '2027-04-07'), /Donnerstag bis Sonntag/);
-    assert.match(hoursHtml({ og: {}, eg: {}, closed: [] }, 'og', 'week', 'de', {}), /folgt/); assert.deepEqual(openingSpec(r.menu).find(s => s.dayOfWeek === 'Wednesday').opens, '17:00');
-    await call('POST', '/api/reservation/stornieren', { token: held.token }); assert.equal((await save(firstHours(cfg), 1)).ausserhalb.length, 0);
-    const p = await save([{ name: 'Test <b>', url: 'www.example.ch' }], 0, 'partners'); assert.equal(p.menu[0].url, 'https://www.example.ch/');
-    assert.ok(partnersHtml(p.menu, 'de').includes('Test &lt;b&gt;')); assert.equal(partnersHtml([], 'de'), '');
-    for (const bad of [[{ name: '' }], [{ name: 'A', url: 'javascript:alert(1)' }], 'x']) assert.equal((await save(bad, 1, 'partners')).code, 'karte');
+  // The editor: save a draft, then publish everything that is waiting.
+  const inside = () => call('GET', '/api/team/inhalt');
+  const save = async (teil, inhalt, version) => call('POST', '/api/team/entwurf', { teil, inhalt, version: version ?? (await inside()).stand[teil] ?? 0 });
+  const publish = async () => call('POST', '/api/team/veroeffentlichen', { stand: (await inside()).stand });
+  await t.test('a change is a draft until it is published', async () => {
+    const before = await inside(); assert.deepEqual(before.stand, {}); assert.deepEqual(before.versionen, []); assert.equal((await publish()).code, 'leer');
+    const texts = { ...before.inhalt.texts, ogName: 'Neuer Name', mailNote: 'Bitte klingeln.' };
+    assert.equal((await save('texts', texts)).version, 1); assert.equal((await store.contents()).texts, undefined, 'not live yet');
+    const n = await inside(); assert.equal(n.inhalt.texts.ogName, 'Neuer Name'); assert.deepEqual(n.stand, { texts: 1 });
+    assert.equal((await save('texts', texts, 0)).code, 'version', 'an old copy must not overwrite');
+    assert.equal((await call('POST', '/api/team/veroeffentlichen', { stand: { texts: 9 } })).code, 'version', 'nobody publishes what they have not seen');
+    assert.equal((await save('texts', before.inhalt.texts)).version, 0, 'back to what is live: no draft left'); assert.deepEqual((await inside()).stand, {});
+    await save('texts', texts); const p = await publish(); assert.equal(p.http, 200); assert.deepEqual(p.stand, {}); assert.equal(p.versionen.length, 2); assert.deepEqual(p.versionen[0].geaendert, ['texts']);
+    const b = await book({ datum: '2027-03-10', email: 'note@example.ch' }); const m = mails.findLast(x => x.to === 'note@example.ch').text; assert.match(m, /Neuer Name \(Oben, 1\. OG\)/); assert.match(m, /Bitte klingeln/); await call('POST', '/api/reservation/stornieren', { token: b.token });
+    const old = await call('POST', '/api/team/zurueck', { id: p.versionen[1].id }); assert.equal(old.inhalt.texts.ogName, first.texts.ogName); assert.equal((await store.contents()).texts.menu.ogName, 'Neuer Name', 'going back is a draft too');
+    assert.equal((await call('POST', '/api/team/verwerfen', {})).inhalt.texts.ogName, 'Neuer Name'); assert.equal((await call('POST', '/api/team/zurueck', { id: 9999 })).http, 404);
+    for (const k of ['constructor', 'draft:og', 'secret']) assert.equal((await save(k, {}, 0)).code, 'teil');
+    const was = cookie; cookie = ''; for (const [m, path] of [['GET', 'inhalt'], ['POST', 'entwurf'], ['POST', 'veroeffentlichen'], ['POST', 'verwerfen'], ['POST', 'zurueck']]) assert.equal((await call(m, '/api/team/' + path, m === 'POST' ? {} : undefined)).http, 401); cookie = was;
   });
-  await t.test('team changes texts and photos', async () => {
-    const save = (karte, version, etage) => call('POST', '/api/team/karte', { etage, version, karte });
-    const texts = { introTitle: 'Titel <b>', introText: 'A\nB', ogAbout: 'o', egAbout: 'e', buffetDays: 'Mo', buffetHours: '11', introTitleEn: 'Title', phone: '052 000 00 00' };
-    const r = await save(texts, 0, 'texts'); assert.equal(r.version, 1);
-    assert.equal(textHtml(r.menu, 'introTitle', 'de'), 'Titel &lt;b&gt;'); assert.equal(textHtml(r.menu, 'introTitle', 'en'), 'Title'); assert.equal(textHtml(r.menu, 'introText', 'en'), 'A<br>B'); assert.match(textHtml(r.menu, 'buffetPrice', 'de'), /folgt/);
-    for (const bad of [{ introTitle: '' }, { email: 'x' }, { phone: '12' }, { phone: '052 000 00 00 <b>' }]) assert.equal((await save({ ...texts, ...bad }, 1, 'texts')).code, 'karte');
+  await t.test('two people publishing at once: one wins', async () => {
+    await save('partners', [{ name: 'A' }]); const { stand } = await inside();
+    const r = await Promise.all([1, 2].map(() => call('POST', '/api/team/veroeffentlichen', { stand }))); assert.deepEqual(r.map(x => x.http).sort(), [200, 409]);
+    await save('partners', []); await publish();
+  });
+  await t.test('opening hours, special days and tables: reservations follow', async () => {
+    const free = async day => (await call('GET', `/api/zeiten?etage=og&datum=${day}&personen=2`)).zeiten;
+    const { hours, rules } = (await inside()).inhalt; assert.ok((await free('2027-04-07')).includes('17:30')); assert.deepEqual(await free('2027-04-05'), []);
+    const held = await book({ datum: '2027-04-07', zeit: '20:00' }); assert.equal(held.http, 201);
+    const h = structuredClone(hours); h.og.mi = [['17:00', '19:00'], ['', '']]; h.og.mo = [['22:00', '01:00']]; h.closed = ['2027-04-08', '']; h.special = [{ day: '2027-04-09', og: [['12:00', '14:00']], eg: [] }];
+    await save('hours', h); assert.ok((await free('2027-04-07')).includes('20:30'), 'a draft changes nothing for guests');
+    const r = await publish(); assert.equal(r.ausserhalb.length, 1); assert.match(r.ausserhalb[0], /7\. April 2027, 20:00/);
+    assert.deepEqual(await free('2027-04-07'), ['17:00', '17:15', '17:30']); assert.deepEqual(await free('2027-04-08'), []); assert.equal((await free('2027-04-05')).at(-1), '23:30'); assert.deepEqual(await free('2027-04-09'), ['12:00', '12:15', '12:30']);
+    assert.equal((await book({ datum: '2027-04-08', zeit: '18:00' })).code, 'zeit');
+    for (const d of [[['11:00', '']], [['11:10', '14:00']], [['14:00', '11:00']], [['11:00', '15:00'], ['14:00', '18:00']], 'x', [['25:00', '26:00']]]) assert.equal((await save('hours', { ...h, og: { ...h.og, di: d } })).code, 'inhalt', JSON.stringify(d));
+    assert.equal((await save('hours', { ...h, closed: ['2027-02-30'] })).code, 'inhalt'); assert.equal((await save('hours', { ...h, special: [{ day: '' }] })).code, 'inhalt');
+    const now = r.inhalt.hours, see = (kind, today, lang = 'de') => hoursHtml(now, 'og', kind, lang, { today, from: '2027-02-01', contact: 'k' });
+    assert.match(see('today', '2027-04-07'), />Heute: 17:00 bis 19:00/); assert.match(see('today', '2027-04-08'), /geschlossen/); assert.match(see('today', '2027-04-09'), /12:00 bis 14:00/); assert.match(see('today', '2027-01-02'), /Ab 1\. Februar 2027 geöffnet/); assert.match(see('week', '2027-04-07', 'en'), /Closed on 8 April 2027/); assert.match(see('week', '2027-04-07'), /9\. April 2027: 12:00/);
+    assert.match(hoursHtml({ og: {}, eg: {}, closed: [] }, 'og', 'week', 'de', {}), /folgt/); assert.equal(openingSpec(now).find(s => s.dayOfWeek === 'Wednesday').opens, '17:00');
+    await save('hours', hours); assert.equal((await publish()).ausserhalb.length, 0);
+    await save('rules', { ...rules, maxGuests: 4, og: [{ id: 'Neu', seats: 2 }] }); const t2 = await publish(); assert.equal(t2.ausserhalb.length > 0, true, 'the table of a booking is gone');
+    assert.equal((await book({ personen: 5 })).code, 'personen'); assert.equal((await call('GET', '/api/zeiten?etage=og&datum=2027-04-14&personen=3')).zeiten.length, 0);
+    for (const bad of [{ maxGuests: 0 }, { cancelHours: 'x' }, { og: [] }, { og: [{ id: 'A', seats: 2 }, { id: 'A', seats: 2 }] }, { from: '' }]) assert.equal((await save('rules', { ...rules, ...bad })).code, 'inhalt');
+    await save('rules', rules); await publish(); await call('POST', '/api/reservation/stornieren', { token: held.token });
+  });
+  await t.test('texts, partners, company and Google texts are checked', async () => {
+    const { texts, legal } = (await inside()).inhalt;
+    for (const bad of [{ introTitle: '' }, { ogName: ' ' }, { email: 'x' }, { phone: '12' }, { phone: '052 000 00 00 <b>' }, { instagram: 'https://example.ch/x' }, { facebook: 'javascript:alert(1)' }]) assert.equal((await save('texts', { ...texts, ...bad })).code, 'inhalt');
+    await save('texts', { ...texts, introTitle: 'Titel <b>', introTitleEn: 'Title', introText: 'A\nB', introTextEn: '', instagram: 'instagram.com/hyakai' }); const t1 = (await inside()).inhalt.texts;
+    assert.equal(textHtml(t1, 'introTitle', 'de'), 'Titel &lt;b&gt;'); assert.equal(textHtml(t1, 'introTitle', 'en'), 'Title'); assert.equal(textHtml(t1, 'introText', 'en'), 'A<br>B'); assert.match(textHtml(t1, 'buffetPrice', 'de'), /folgt/); assert.equal(t1.instagram, 'https://instagram.com/hyakai');
+    for (const bad of [[{ name: '' }], [{ name: 'A', url: 'javascript:alert(1)' }], 'x']) assert.equal((await save('partners', bad)).code, 'inhalt');
+    await save('partners', [{ name: 'Test <b>', url: 'www.example.ch' }]); const p = (await inside()).inhalt.partners; assert.equal(p[0].url, 'https://www.example.ch/'); assert.ok(partnersHtml(p, 'de').includes('Test &lt;b&gt;')); assert.equal(partnersHtml([], 'de'), '');
+    assert.equal((await save('legal', { ...legal, uid: '123' })).code, 'inhalt'); assert.equal((await save('legal', { ...legal, checked: true })).code, 'inhalt', 'an empty section cannot be marked as checked');
+    assert.equal((await save('google', { home: { title: 'Mein Titel' } })).version, 1);
+    await call('POST', '/api/team/verwerfen', {}); assert.deepEqual((await inside()).stand, {});
+  });
+  await t.test('photos', async () => {
     const bytes = Uint8Array.from([255, 216, 255, 224, 0, 200]), add = bild => call('POST', '/api/team/foto', { bild });
     const { id, http } = await add(Buffer.from(bytes).toString('base64')); assert.equal(http, 201);
     for (const bad of ['', '!!', Buffer.from('<svg>').toString('base64')]) assert.equal((await add(bad)).code, 'foto');
-    const p = await save({ og: [{ id, alt: '"Saal"' }] }, 0, 'photos'); assert.equal(p.version, 1);
-    assert.ok(photosHtml(p.menu.og, 'de', x => x).includes('alt="&quot;Saal&quot;"')); assert.equal(photosHtml([], 'de'), '');
-    assert.equal((await save({ og: [{ id, alt: '' }] }, 1, 'photos')).code, 'karte'); assert.equal((await save({ og: [{ id: 'x', alt: 'a' }] }, 1, 'photos')).code, 'karte');
-    const img = await app(new Request('https://x.test/api/foto?id=' + id)); assert.equal(img.headers.get('content-type'), 'image/jpeg'); assert.deepEqual(new Uint8Array(await img.arrayBuffer()), bytes);
+    await save('photos', { og: [{ id, alt: '"Saal"' }], egHero: { id, alt: 'Bar' } }); const p = (await publish()).inhalt.photos;
+    assert.ok(photosHtml(p.og, 'de', x => x).includes('alt="&quot;Saal&quot;"')); assert.equal(photosHtml([], 'de'), ''); assert.equal(p.egHero.id, id);
+    assert.equal((await save('photos', { og: [{ id, alt: '' }] })).code, 'inhalt'); assert.equal((await save('photos', { og: [{ id: 'x', alt: 'a' }] })).code, 'inhalt');
+    await save('photos', { og: [], eg: [] }); await publish();
+    const img = await app(new Request('https://x.test/api/foto?id=' + id)); assert.equal(img.status, 200, 'an earlier version still needs it'); assert.equal(img.headers.get('content-type'), 'image/jpeg'); assert.deepEqual(new Uint8Array(await img.arrayBuffer()), bytes);
     assert.equal((await app(new Request('https://x.test/api/foto?id=nope'))).status, 404);
     const was = cookie; cookie = ''; assert.equal((await add('')).http, 401); cookie = was;
   });
-  await t.test('team edits the menu, safely', async () => {
-    const save = (karte, version, etage = 'og') => call('POST', '/api/team/karte', { etage, version, karte });
-    assert.equal((await call('GET', '/api/team/karte')).og.menu[0].title, 'Thai');
+  await t.test('menus, buffet and events', async () => {
     const one = [{ title: 'A', items: [{ name: 'Test <b>', price: '18,5', text: 'x' }] }];
-    const r = await save(one, 0); assert.equal(r.version, 1); assert.equal(r.menu[0].items[0].price, '18.50');
-    assert.equal((await save(one, 0)).code, 'version', 'an old copy must not overwrite');
-    assert.equal((await save(one, 1)).version, 2);
-    for (const bad of [[], 'x', [{ title: '', items: [] }], [{ title: 'A', items: [{ name: '' }] }], [{ title: 'A', items: [{ name: 'B', price: 'viel' }] }]]) assert.equal((await save(bad, 2)).code, 'karte');
-    assert.equal((await save(one, 0, 'constructor')).code, 'etage');
-    assert.equal((await call('GET', '/api/team/karte')).og.version, 2);
-    assert.ok(menuHtml(r.menu, 'de').includes('Test &lt;b&gt;'), 'names are shown as text, never as code');
-    assert.equal((await save(one, 0, 'buffet')).version, 1); assert.equal((await call('GET', '/api/team/karte')).buffet.menu[0].items.length, 1);
+    await save('og', one); const menu = (await inside()).inhalt.og; assert.equal(menu[0].items[0].price, '18.50'); assert.ok(menuHtml(menu, 'de').includes('Test &lt;b&gt;'), 'names are shown as text, never as code');
+    for (const bad of [[], 'x', [{ title: '', items: [] }], [{ title: 'A', items: [{ name: '' }] }], [{ title: 'A', items: [{ name: 'B', price: 'viel' }] }]]) assert.equal((await save('og', bad)).code, 'inhalt');
     const counter = buffetHtml([{ title: 'A', items: [{ name: 'Test <b>', text: '"><img>' }] }], 'de'); assert.ok(counter.includes('Test &lt;b&gt;') && !counter.includes('<img')); assert.equal(buffetHtml([{ title: 'A', items: [] }], 'en').match(/class="pot"/g).length, 28);
-    const ev = await save([{ title: 'Später', date: '2027-03-02', time: '18:30', floor: 'eg' }, { title: 'Früher <i>', date: '2027-02-10', floor: 'x' }], 0, 'events');
-    assert.deepEqual(ev.menu.map(e => [e.title, e.floor]), [['Früher <i>', ''], ['Später', 'eg']]);
-    for (const bad of [[{ title: '', date: '2027-02-10' }], [{ title: 'A', date: '2027-02-30' }], [{ title: 'A', date: '2027-02-10', time: '25:00' }]]) assert.equal((await save(bad, 1, 'events')).code, 'karte');
-    const show = (day, lang = 'de') => eventsHtml(ev.menu, lang, day, { floors: { eg: 'Tapas' } });
+    await save('events', [{ title: 'Später', date: '2027-03-02', time: '18:30', floor: 'eg' }, { title: 'Früher <i>', date: '2027-02-10', floor: 'x' }]); const ev = (await inside()).inhalt.events;
+    assert.deepEqual(ev.map(e => [e.title, e.floor]), [['Früher <i>', ''], ['Später', 'eg']]);
+    for (const bad of [[{ title: '', date: '2027-02-10' }], [{ title: 'A', date: '2027-02-30' }], [{ title: 'A', date: '2027-02-10', time: '25:00' }]]) assert.equal((await save('events', bad)).code, 'inhalt');
+    const show = (day, lang = 'de') => eventsHtml(ev, lang, day, { floors: { eg: 'Tapas' } });
     assert.match(show('2027-02-10'), /Früher &lt;i&gt;[^]*18:30 Uhr<br>Tapas/); assert.ok(!show('2027-02-11').includes('Früher')); assert.equal(show('2027-03-03'), ''); assert.match(show('2027-02-11', 'en'), /March 2027/);
-    assert.equal((await save([], 1, 'events')).version, 2, 'removing the last event works');
-    const was = cookie; cookie = ''; assert.equal((await save(one, 2)).http, 401); assert.equal((await call('GET', '/api/team/karte')).http, 401); cookie = was;
+    await save('events', []); assert.deepEqual((await publish()).inhalt.events, [], 'removing the last event works');
   });
   await store.close?.();
 });
 test('Winterthur time, summer and winter', () => {
   assert.deepEqual(zurichNow(new Date('2027-02-01T23:30:00Z')), { day: '2027-02-02', min: 30 });
   assert.deepEqual(zurichNow(new Date('2027-07-01T10:00:00Z')), { day: '2027-07-01', min: 720 });
+});
+test('everything on the pages can be changed, and guests never see the editor marks', () => {
+  const d = liveContent(first, {}, cfg), draw = (lang, edit) => { const s = site({ c, d, logo: '', lang, edit, siteUrl: 'https://x.test/' }); return s.pages.filter(([k]) => !['team', 'karte', '404', 'reservation'].includes(k)).map(([k]) => s.full(k)); };
+  const marks = new Set(draw('de', true).flatMap(h => [...h.matchAll(/data-edit="([^"]+)"/g)].map(m => m[1])));
+  for (const k of Object.keys(first.texts).filter(k => !k.endsWith('En'))) assert.ok(marks.has('texts.' + k), k);
+  for (const k of Object.keys(PARTS).filter(k => k !== 'google')) assert.ok([...marks].some(m => m.startsWith(k)), k);
+  for (const h of [...draw('de'), ...draw('en')]) assert.ok(!/data-edit|ed-add|undefined|\[object/.test(h));
+  assert.ok(openItems(d).length > 5);
+});
+test('content saved by the older editor still works', () => {
+  const d = liveContent(first, { texts: { introTitle: 'Alt' }, photos: { og: [], eg: [] }, hours: { og: {}, eg: {}, closed: [] } }, cfg);
+  assert.equal(d.texts.introTitle, 'Alt'); assert.equal(d.texts.ogName, 'Thai & Viet'); assert.equal(d.photos.ogHero, null);
 });

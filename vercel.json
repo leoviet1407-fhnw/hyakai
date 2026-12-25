@@ -8,7 +8,7 @@
   ],
   "functions": {
     "api/index.mjs": {
-      "includeFiles": "{dist/**/*.html,content/*.json,server/schema.sql}"
+      "includeFiles": "{content/*.json,src/logo.svg,server/schema.sql}"
     }
   },
   "rewrites": [

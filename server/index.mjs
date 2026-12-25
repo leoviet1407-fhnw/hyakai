@@ -3,7 +3,8 @@ import { createServer } from 'node:http';
 import { createSite } from './site.mjs';
 
 const env = process.env, port = env.PORT || 3000, siteUrl = env.SITE_URL || `http://localhost:${port}/`;
-const respond = await createSite(env, { siteUrl });
+const { respond, open } = createSite(env, { siteUrl });
+await open(); // wrong settings show up at the start
 createServer(async (req, res) => {
   const parts = []; let size = 0;
   for await (const p of req) { size += p.length; if (size > 1000000) { res.writeHead(413).end(); return; } parts.push(p); }

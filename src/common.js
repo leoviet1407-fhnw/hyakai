@@ -1,4 +1,4 @@
-// Small helpers shared by the booking pages and the menu editor.
+// Small helpers shared by the booking pages and the editor.
 window.hyakai = (() => {
   const en = document.documentElement.lang.startsWith('en'), T = (de, english) => en ? english : de;
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };

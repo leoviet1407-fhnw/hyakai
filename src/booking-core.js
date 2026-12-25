@@ -17,7 +17,8 @@ const minutesUntil = (now, day, min) => (dayNumber(day) - dayNumber(now.day)) * 
 export function starts(cfg, floor, day) {
   if (cfg.closedDays.includes(day) || day < cfg.from) return [];
   const out = [];
-  for (const [a, b] of cfg.floors[floor].hours[DAYS[new Date(day + 'T00:00:00Z').getUTCDay()]]) {
+  const spans = cfg.special?.find(s => s.day === day)?.[floor] ?? cfg.floors[floor].hours[DAYS[new Date(day + 'T00:00:00Z').getUTCDay()]] ?? [];
+  for (const [a, b] of spans) {
     const close = toMin(b) <= toMin(a) ? toMin(b) + 1440 : toMin(b); // open past midnight
     for (let s = toMin(a); s < 1440 && s <= close - cfg.lastStartBeforeClose; s += cfg.stepMinutes) out.push({ start: s, end: Math.min(s + cfg.stayMinutes, close) });
   }

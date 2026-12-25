@@ -6,8 +6,8 @@ import { site } from '../server/config.mjs';
 const env = process.env;
 // Test versions link to themselves, the live site to its domain.
 const siteUrl = env.VERCEL_ENV === 'production' ? env.SITE_URL || site.siteUrl : `https://${env.VERCEL_URL}/`;
-const respond = createSite(env, { siteUrl, onPool: attachDatabasePool });
+const { respond } = createSite(env, { siteUrl, onPool: attachDatabasePool });
 export default {
   // Vercel sets x-forwarded-for itself, so guests cannot fake it.
-  fetch: async request => (await respond)(request, { ip: request.headers.get('x-forwarded-for')?.split(',')[0].trim() }),
+  fetch: async request => respond(request, { ip: request.headers.get('x-forwarded-for')?.split(',')[0].trim() }),
 };

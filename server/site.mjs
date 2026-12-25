@@ -6,54 +6,57 @@ import { createApp } from '../src/booking-app.js';
 import { postgresStore } from './store-postgres.mjs';
 import { memoryStore } from '../src/store-memory.js';
 import { teamLogin } from './team.mjs';
-import { zurichNow } from '../src/booking-core.js';
-import { menuHtml, buffetHtml, eventsHtml } from '../src/menu.js';
-import { hoursHtml, partnersHtml, openingSpec } from '../src/hours.js';
-import { textHtml, photosHtml } from '../src/texts.js';
-import { cfg, names, menus, site } from './config.mjs';
+import { PARTS, liveContent } from '../src/content.js';
+import { site as pages } from '../src/templates.mjs';
+import { site, base, first, logo } from './config.mjs';
 
-export async function createSite(env, { siteUrl, onPool }) {
+export function createSite(env, { siteUrl, onPool }) {
   // No mail provider is chosen yet: without one, messages are only written to the log.
   const mail = env.RESEND_API_KEY
     ? async m => { const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify({ from: env.MAIL_FROM, ...m }) }); if (!r.ok) throw new Error('mail provider answered ' + r.status); }
     : async m => { console.log('[mail not sent]', m.subject); return false; };
   // Without a database the pages still work, with the first content; reservations and the staff pages say that they are not ready.
-  const store = env.DATABASE_URL ? await postgresStore(env.DATABASE_URL, onPool) : memoryStore();
   const closed = async request => { const en = new URL(request.url).searchParams.get('lang') === 'en'; return Response.json({ code: 'server', fehler: en ? 'Online reservations are not available yet.' : 'Reservationen und Team-Seiten sind noch nicht eingerichtet.' }, { status: 503 }); };
-  const handle = !env.DATABASE_URL ? closed : createApp({ cfg, names, menus, mail, siteUrl, notify: env.BOOKING_EMAIL, store, team: !env.TEAM_PASSWORD ? { login: () => null, logout: () => 'team=; Path=/api/team; Max-Age=0', allowed: () => false } : teamLogin({ password: env.TEAM_PASSWORD, secret: env.SESSION_SECRET || await store.secret(), secure: siteUrl.startsWith('https:') }) });
+  const noTeam = { login: () => null, logout: () => 'team=; Path=/api/team; Max-Age=0', allowed: () => false };
+  // Opens the database with the first visit. If that fails, the next visit tries again.
+  let opened;
+  const open = () => opened ??= connect().catch(e => { opened = undefined; throw e; });
+  async function connect() {
+    if (!env.DATABASE_URL) return { store: memoryStore(), handle: closed };
+    const store = await postgresStore(env.DATABASE_URL, onPool);
+    const team = env.TEAM_PASSWORD ? teamLogin({ password: env.TEAM_PASSWORD, secret: env.SESSION_SECRET || await store.secret(), secure: siteUrl.startsWith('https:') }) : noTeam;
+    return { store, handle: createApp({ base, first, mail, siteUrl, notify: env.BOOKING_EMAIL, store, team }) };
+  }
+  const contents = async () => (await open()).store.contents();
+  const within = (work, ms) => { let t; return Promise.race([work, new Promise((_, no) => { t = setTimeout(() => no(new Error('no answer in time')), ms); })]).finally(() => clearTimeout(t)); };
 
-  const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.xml': 'application/xml', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.txt': 'text/plain' };
-  const root = new URL('../dist/', import.meta.url).pathname;
-  return async function respond(request, { ip } = {}) {
-    if (new URL(request.url).pathname.startsWith('/api/')) return handle(request, { ip });
+  const types = { '.css': 'text/css', '.js': 'text/javascript', '.xml': 'application/xml', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.txt': 'text/plain' };
+  const root = new URL('../dist/', import.meta.url).pathname, release = env.LIVE === '1';
+  // Pages are drawn fresh for every visit, so "Heute" and past events are always right.
+  let last = {}; // what the team had published when the database last answered
+  async function page(name, lang) {
+    try { const all = await within(contents(), 6000); last = Object.fromEntries(Object.keys(PARTS).filter(k => all[k]).map(k => [k, all[k].menu])); } catch (e) { console.error('contents:', e.message); }
+    const draw = l => pages({ c: site, d: liveContent(first, last, base), logo, lang: l, release, siteUrl: site.siteUrl });
+    const s = draw(lang), found = s.pages.find(([k]) => k !== '404' && s.file(k) === name);
+    return new Response(found ? s.full(found[0]) : draw('de').full('404'), { status: found ? 200 : 404, headers: { 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-frame-options': 'DENY' } });
+  }
+  async function respond(request, { ip } = {}) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/')) {
+      let app; try { app = await open(); } catch (e) { console.error('database:', e.message); return Response.json({ code: 'server', fehler: url.searchParams.get('lang') === 'en' ? 'That did not work. Please try again or call us.' : 'Das hat nicht geklappt. Bitte versuchen Sie es noch einmal oder rufen Sie uns an.' }, { status: 503 }); }
+      return app.handle(request, { ip });
+    }
+    if (url.pathname === '/robots.txt') return new Response(release ? `User-agent: *\nDisallow: /api/\n\nSitemap: ${site.siteUrl}sitemap.xml\n` : 'User-agent: *\nDisallow: /\n', { headers: { 'content-type': 'text/plain' } });
+    const [, en, name] = /^\/(en\/)?([^/]*)$/.exec(url.pathname) ?? [], ext = extname(url.pathname);
+    if (name !== undefined && (!name || ext === '.html')) return page(name || 'index.html', en ? 'en' : 'de');
     try {
-      const path = normalize(decodeURIComponent(new URL(request.url).pathname)), file = join(root, path.endsWith('/') ? path + 'index.html' : path);
-      if (!file.startsWith(root)) throw new Error('outside');
-      let data = await readFile(file);
-      const lang = file.startsWith(root + 'en/') ? 'en' : 'de';
-      const floor = ['og', 'eg'].find(k => file.endsWith(`/${site.floors[k].slug}.html`)), own = floor && await store.menu(floor);
-      if (own) data = data.toString().replace(/<!--menu-->[^]*<!--\/menu-->/, () => menuHtml(own.menu, lang));
-      const texts = file.endsWith('.html') && (await store.menu('texts'))?.menu;
-      if (texts) data = data.toString().replace(/(<span data-t="(\w+)">)[^]*?<\/span>/g, (_, start, key) => start + textHtml(texts, key, lang) + '</span>')
-        .replace('"openingHoursSpecification":', () => ['phone', 'email'].filter(k => texts[k]).map(k => `"${k === 'phone' ? 'telephone' : k}":${JSON.stringify(texts[k]).replace(/</g, '\\u003c')},`).join('') + '"openingHoursSpecification":');
-      const photos = floor && (await store.menu('photos'))?.menu[floor];
-      if (photos) data = data.toString().replace(/<!--photos-->[^]*<!--\/photos-->/, () => photosHtml(photos, lang, id => '/api/foto?id=' + id));
-      if (file.endsWith('.html') && data.includes('<!--hours-->')) { // also always fresh, because of "Heute"
-        const h = (await store.menu('hours'))?.menu ?? menus.hours, about = { today: zurichNow().day, from: cfg.from, contact: lang === 'en' ? 'contact.html' : 'kontakt.html' };
-        data = data.toString().replace(/(data-hours="(\w+):(\w+)"><!--hours-->)[^]*?<!--\/hours-->/g, (_, start, k, kind) => start + hoursHtml(h, k, kind, lang, about) + '<!--/hours-->')
-          .replace(/"openingHoursSpecification":\[[^\]]*\]/, () => '"openingHoursSpecification":' + JSON.stringify(openingSpec(h)));
-      }
-      const dishes = file.endsWith('.html') && data.includes('<!--buffet-->') && await store.menu('buffet');
-      if (file.endsWith('/index.html')) { // always fresh, so past events disappear by themselves
-        const events = (await store.menu('events'))?.menu ?? site.events, floors = { og: site.floors.og.name, eg: site.floors.eg.name };
-        data = data.toString().replace(/<!--events-->[^]*<!--\/events-->/, () => eventsHtml(events, lang, zurichNow().day, { floors }));
-        const partners = (await store.menu('partners'))?.menu; if (partners) data = data.replace(/<!--partners-->[^]*<!--\/partners-->/, () => partnersHtml(partners, lang));
-      }
-      if (dishes) data = data.toString().replace(/<!--buffet-->[^]*<!--\/buffet-->/, () => buffetHtml(dishes.menu, lang));
-      return new Response(request.method === 'HEAD' ? null : data, { headers: { 'content-type': types[extname(file)] || 'application/octet-stream', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-frame-options': 'DENY' } });
+      const file = join(root, normalize(decodeURIComponent(url.pathname)));
+      if (!file.startsWith(root) || !types[ext]) throw new Error('outside');
+      return new Response(await readFile(file), { headers: { 'content-type': types[ext], 'x-content-type-options': 'nosniff' } });
     } catch (e) {
       if (!['ENOENT', 'EISDIR', 'ENOTDIR'].includes(e.code) && !/outside|URI/.test(e.message)) console.error(e);
-      return new Response(await readFile(join(root, '404.html')), { status: 404, headers: { 'content-type': types['.html'] } });
+      return page('404.html', 'de');
     }
-  };
+  }
+  return { respond, open };
 }

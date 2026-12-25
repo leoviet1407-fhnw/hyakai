@@ -18,13 +18,14 @@
     const phone = matchMedia('(max-width:700px)').matches, art = phone ? ROOMS.phone : ROOMS.wide;
     const scene = stage.querySelector('.scene'), veil = stage.querySelector('.veil'), close = scene.querySelector(`[data-room=${floor}]`);
     const box = stage.getBoundingClientRect(), k = box.width / art.size, [x, y, w, h] = art[floor].map(n => n * k);
-    Object.assign(close.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
 
     // Where the picture sits on the floor page: full width, right under the header.
     const top = document.querySelector('.top').getBoundingClientRect().bottom + scrollY, W = document.documentElement.clientWidth; // the page, not the drawing
     const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden;height:var(--room)'; // the height the floor page gives its picture
     document.body.append(probe); const H = probe.getBoundingClientRect().height; probe.remove();
     const s = Math.max(W / w, H / h);
+    // The close-up has the shape of the floor page's picture, so the team's own photos land exactly too.
+    Object.assign(close.style, { left: x + (w - W / s) / 2 + 'px', top: y + (h - H / s) / 2 + 'px', width: W / s + 'px', height: H / s + 'px' });
     const to = `translate(${W / 2 - box.left - (x + w / 2) * s}px,${top + H / 2 - box.top - (y + h / 2) * s}px) scale(${s})`;
     veil.style.top = top + H + 'px';
 
