@@ -13,8 +13,8 @@ export const TEXTS = {
 export function firstTexts(c) {
   const { og, eg } = c.floors, b = og.buffet;
   const t = { phone: c.phone, email: c.email, introTitle: 'Zwei Etagen, zwei Küchen', introTitleEn: 'Two floors, two kitchens',
-    introText: `Restaurant in den Archhöfen Winterthur: oben thailändische und vietnamesische Küche, unten italienische Tapas und Wein. Ab ${c.opening}.`,
-    introTextEn: `Restaurant at the Archhöfe in Winterthur: Thai and Vietnamese cooking upstairs, Italian tapas and wine downstairs. From ${c.openingEn}.`,
+    introText: `Restaurant in den Archhöfen Winterthur: oben thailändische und vietnamesische Küche, unten internationale Tapas und Streetfood in ungezwungener Atmosphäre. Ab ${c.opening}.`,
+    introTextEn: `Restaurant at the Archhöfe in Winterthur: Thai and Vietnamese cooking upstairs, casual international tapas and street food downstairs. From ${c.openingEn}.`,
     ogAbout: og.about, ogAboutEn: og.aboutEn, egAbout: eg.about, egAboutEn: eg.aboutEn,
     buffetDays: b.days, buffetDaysEn: b.daysEn, buffetHours: b.hours, buffetHoursEn: b.hoursEn, buffetPrice: b.price, buffetReserve: b.reserve, origin: c.originNote, allergens: c.allergenNote };
   return Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v ?? '']));

@@ -19,10 +19,10 @@
       "menu": [ { "title": "Thai", "items": [] }, { "title": "Viet", "items": [] } ]
     },
     "eg": {
-      "slug": "tapas-vino", "about": "Italienische Tapas und Wein im Restaurant Hyakai in den Archhöfen Winterthur.", "aboutEn": "Italian tapas and wine at the Hyakai restaurant, Archhöfe Winterthur.", "name": "Tapas & Vino", "where": "Unten, EG", "whereEn": "Ground floor",
-      "alt": "Das Erdgeschoss am Abend: Bar, Weinregal und gedeckte Tische unter roten Schirmen",
-      "altEn": "The ground floor in the evening: bar, wine wall and set tables under red parasols",
-      "menu": [ { "title": "Tapas", "items": [] }, { "title": "Vino", "items": [] } ]
+      "slug": "tapas-streetfood", "about": "Kleine Gerichte aus aller Welt, zum Teilen und ganz ungezwungen.", "aboutEn": "Small plates from around the world, casual and made for sharing.", "name": "Tapas & Streetfood", "where": "Unten, EG", "whereEn": "Ground floor",
+      "alt": "Das Erdgeschoss am Abend: Bar, beleuchtete Flaschenregale und gedeckte Tische unter roten Schirmen",
+      "altEn": "The ground floor in the evening: bar, lit bottle shelves and set tables under red parasols",
+      "menu": [ { "title": "Tapas", "items": [] }, { "title": "Streetfood", "items": [] }, { "title": "Getränke", "titleEn": "Drinks", "items": [] } ]
     }
   }
 }
