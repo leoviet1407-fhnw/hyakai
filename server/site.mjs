@@ -37,7 +37,7 @@ export function createSite(env, { siteUrl, onPool }) {
   let last = {}; // what the team had published when the database last answered
   async function page(name, lang) {
     try { const all = await within(contents(), 6000); last = Object.fromEntries(Object.keys(PARTS).filter(k => all[k]).map(k => [k, all[k].menu])); } catch (e) { console.error('contents:', e.message); }
-    const draw = l => pages({ c: site, d: liveContent(first, last, base), logo, lang: l, release, siteUrl: site.siteUrl });
+    const draw = l => pages({ c: site, d: liveContent(first, last, base), logo, lang: l, release, siteUrl: release ? site.siteUrl : siteUrl });
     const s = draw(lang), found = s.pages.find(([k]) => k !== '404' && s.file(k) === name);
     return new Response(s.full(found ? found[0] : '404'), { status: found ? 200 : 404, headers: { 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-frame-options': 'DENY' } });
   }

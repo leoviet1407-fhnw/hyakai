@@ -5,7 +5,7 @@ import { site } from '../server/config.mjs';
 
 const env = process.env;
 // Test versions link to themselves, the live site to its domain.
-const siteUrl = env.VERCEL_ENV === 'production' ? env.SITE_URL || site.siteUrl : `https://${env.VERCEL_URL}/`;
+const siteUrl = env.VERCEL_ENV !== 'production' ? `https://${env.VERCEL_URL}/` : env.LIVE === '1' ? env.SITE_URL || site.siteUrl : `https://${env.VERCEL_PROJECT_PRODUCTION_URL}/`;
 const { respond } = createSite(env, { siteUrl, onPool: attachDatabasePool });
 export default {
   // Vercel sets x-forwarded-for itself, so guests cannot fake it.

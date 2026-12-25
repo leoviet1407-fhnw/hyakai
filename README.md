@@ -18,7 +18,7 @@ Environment variables, never files in this repository:
 | `BOOKING_EMAIL` | Where new reservations and group requests are sent |
 | `RESEND_API_KEY`, `MAIL_FROM` | E-mail service. Without them nothing is sent. |
 | `LIVE` | `1` when the site opens to guests: removes the preview bar and lets search engines in. The editor lists what is still open under "Noch offen". |
-| `SITE_URL` | Address with a `/` at the end. On Vercel, `siteUrl` from `content/site.json` is used. |
+| `SITE_URL` | Address with a `/` at the end. On Vercel, `siteUrl` from `content/site.json` is used once `LIVE` is `1`; before that, the test address. |
 | `TRUST_PROXY` | `1` behind a hosting proxy, for `npm start` only |
 
 **Vercel:** import the repository as its own project and set the variables above. `vercel.json` does the rest: `api/index.mjs` answers every page and API call, `static/` holds pictures, fonts and scripts, region Frankfurt. `main` is not deployed automatically, because that would be the public site; push to another branch, such as `test`, for a private test version. To go live, remove `git.deploymentEnabled` from `vercel.json`. Without `DATABASE_URL` the pages work, but reservations and staff pages stay closed.
