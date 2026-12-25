@@ -13,6 +13,9 @@ h1,h2,h3{font-weight:400;line-height:1.08;margin:0;text-wrap:balance}
 h1{font-size:clamp(40px,6vw,68px);font-weight:300}h2{font-size:clamp(30px,4vw,44px)}h3{font-size:26px}
 p{margin:0;max-width:62ch}
 :focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+:focus:not(:focus-visible){outline:none}
+/* The pressable areas on the building are for mouse and touch; the keyboard uses the labels. So no ring and no blue selection here. */
+.stage{-webkit-user-select:none;user-select:none}.hit a,.hit a:focus,.hit a:focus-visible,.hit path{outline:none}
 .skip{position:absolute;left:-999px}.skip:focus{left:16px;top:16px;z-index:9;background:var(--white);color:var(--ink);padding:12px}
 .in{max-width:1240px;margin-inline:auto;padding-inline:max(5vw,20px)}
 .btn{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;background:var(--red);color:#fff;border:0;font-family:inherit;font-weight:600;font-size:17px;line-height:1;text-decoration:none;cursor:pointer}
@@ -48,10 +51,10 @@ body{--head:72px;--title:288px;--room:min(clamp(230px,31vw,560px),max(180px,100s
 .stage:has([data-floor=og]:hover) .label.og i,.stage:has([data-floor=eg]:hover) .label.eg i{background:#fff;color:var(--red)}
 .hint{position:absolute;left:50%;top:2.6%;transform:translateX(-50%);font-size:clamp(17px,1.7cqw,26px);font-weight:600;line-height:1.3;white-space:nowrap;text-shadow:0 1px 8px #0b0b0b,0 0 3px #0b0b0b;pointer-events:none;transition:opacity .25s}
 @media(min-width:701px){@container(max-width:760px){.label i{display:none}}}
-.stage.go .hint{opacity:0}.stage.back .hint{transition:none}
+.stage.go .hint{opacity:0}
 .scene .close{opacity:0;height:auto;object-fit:cover}
 .veil{background:var(--black);position:fixed;inset:0;opacity:0;pointer-events:none;z-index:2}
-.stage.go .label{opacity:0;transition:opacity .25s}.stage.back .label{transition:none}.stage.go .hit{pointer-events:none}
+.stage.go .label{opacity:0;transition:opacity .25s}.stage.go .hit{pointer-events:none}
 .seen .floor img,.seen .edge.lit{animation:none}
 .ghost{position:fixed;inset:0 0 auto;z-index:3;pointer-events:none}
 

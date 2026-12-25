@@ -30,14 +30,14 @@ const buffet = (f, link, own) => f.buffet ? `<section class="buffet"><div class=
 <dl><dt>${T('Tage', 'Days')}</dt><dd>${t('buffetDays')}</dd><dt>${T('Zeit', 'Time')}</dt><dd>${t('buffetHours')}</dd><dt>${T('Preis', 'Price')}</dt><dd>${t('buffetPrice')}</dd></dl></div>
 <div class="counter" data-buffet>${buffetHtml(d.buffet, lang, edit)}</div></section>` : '';
 const label = (f, k) => `<a class="label ${k}" data-floor="${k}" href="${href(f.slug)}"><small>${esc(L(f, 'where'))}</small> <b>${esc(f.name)}</b><i aria-hidden="true">→</i></a>`;
-const art = (desktop, phone, extra = '') => `<picture><source media="(max-width:700px)" srcset="${up}${phone}.webp"><img src="${up}${desktop}.webp" alt="" ${extra}></picture>`;
+const art = (desktop, phone, extra = '') => `<picture><source media="(max-width:700px)" srcset="${up}${phone}.webp"><img src="${up}${desktop}.webp" alt="" draggable="false" ${extra}></picture>`;
 // The room behind each floor: the team's own photo, or the one that belongs to the building.
 const room = (k, attrs = '', alt = '') => { const own = d.photos[k + 'Hero']; return own ? `<img src="${esc(photo(own.id))}" alt="${alt && esc(L(own, 'alt') || own.alt)}" ${attrs}>` : art('room-' + k, `room-${k}-phone`, attrs).replace('alt=""', `alt="${alt}"`); };
 const hit = (k, path) => `<a href="${href(c.floors[k].slug)}" data-floor="${k}" tabindex="-1"><path d="${path}" fill="transparent"/></a>`;
 
 const home = `<h1 class="skip">Hyakai Winterthur: ${esc(og.name)}, ${esc(eg.name)}</h1>
-<div class="stage"><div class="scene"><i class="edge l"></i><i class="edge r"></i>${art('facade', 'phone', 'fetchpriority="high"')}
-<div class="floor og">${art('floor-og', 'phone-og')}</div><div class="floor eg"><i class="edge l lit"></i><i class="edge r lit"></i>${art('floor-eg', 'phone-eg')}</div>${room('og', 'class="close" data-room="og" fetchpriority="low"')}${room('eg', 'class="close" data-room="eg" fetchpriority="low"')}</div><div class="veil"></div>
+<div class="stage"><div class="scene"><i class="edge l"></i><i class="edge r"></i>${art('facade', 'phone', 'fetchpriority="high" decoding="sync"')}
+<div class="floor og">${art('floor-og', 'phone-og', 'decoding="sync"')}</div><div class="floor eg"><i class="edge l lit"></i><i class="edge r lit"></i>${art('floor-eg', 'phone-eg', 'decoding="sync"')}</div>${room('og', 'class="close" data-room="og" fetchpriority="low"')}${room('eg', 'class="close" data-room="eg" fetchpriority="low"')}</div><div class="veil"></div>
 <svg class="hit" viewBox="0 0 1600 1000" aria-hidden="true">${hit('og', 'M354 422H1530V604H912V598H354Z')}${hit('eg', 'M912 604H1560V975H900V716H912Z')}</svg>
 <svg class="hit p" viewBox="0 0 780 1440" aria-hidden="true">${hit('og', 'M20 280H760V734H20Z')}${hit('eg', 'M20 734H760V1440H20Z')}</svg>
 <p class="hint">${t('hint')}</p>${label(og, 'og')}${label(eg, 'eg')}</div>
@@ -113,7 +113,8 @@ const pages = [
 const nav = cur => [[og.slug, og.name], [eg.slug, eg.name], ['mittagsbuffet', 'Buffet'], ['gruppen', T('Gruppen', 'Groups')], ['kontakt', T('Kontakt', 'Contact')]].map(([s, n]) => `<a href="${href(s)}"${s === cur ? ' aria-current="page"' : ''}>${esc(n)}</a>`).join('');
 const other = lang === 'en' ? 'de' : 'en', hasBoth = s => !['team', 'karte', '404'].includes(s);
 const twin = s => preview ? '#' : (lang === 'en' ? '../' : 'en/') + file(hasBoth(s) ? s : 'home', other).replace(/^index\.html$/, '');
-const fade = "<script>addEventListener('pagereveal',e=>{let l;try{l=sessionStorage.getItem('lift');sessionStorage.removeItem('lift')}catch{}const v=e.viewTransition;if(!l&&v){v.ready.catch(()=>{});v.skipTransition()}})</script>";
+// Pages change at once, except between the floors and from a floor back home: those fade.
+const fade = cur => "<script>addEventListener('pagereveal',e=>{let l;try{l=sessionStorage.getItem('lift')" + (cur === 'home' ? "||sessionStorage.getItem('from')" : '') + ";sessionStorage.removeItem('lift')}catch{}const v=e.viewTransition;if(!l&&v){v.ready.catch(()=>{});v.skipTransition()}})</script>";
 // One description per page, for search results and shared links.
 const about = {
   home: T('Restaurant in den Archhöfen Winterthur: oben thailändische und vietnamesische Küche, unten internationale Tapas und Streetfood. Karte ansehen und online reservieren.', 'Restaurant at the Archhöfe in Winterthur: Thai and Vietnamese cooking upstairs, international tapas and street food downstairs. See the menus and reserve online.'),
@@ -142,7 +143,7 @@ ${['home', 'kontakt'].includes(cur) ? `<script type="application/ld+json">${JSON
 const head = (title, cur, extra = '') => `<!DOCTYPE html>
 <html lang="${T('de-CH', 'en')}"><head><meta charset="utf-8">${cur === '404' ? '<base href="/">' : ''}<title>${esc(title)}</title>${extra}
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${esc(google(cur, 'text') || (about[cur] ?? about.home))}">${seo(title, cur)}
-${release && !['team', 'karte', 'reservation', '404'].includes(cur) ? '' : '<meta name="robots" content="noindex">'}<link rel="stylesheet" href="${up}style.css">${preview ? '' : fade}</head>`;
+${release && !['team', 'karte', 'reservation', '404'].includes(cur) ? '' : '<meta name="robots" content="noindex">'}<link rel="stylesheet" href="${up}style.css">${preview ? '' : fade(cur)}</head>`;
 const link = (s, n) => `<a href="${href(s)}">${n}</a>`;
 const shell = (body, cur) => cur === 'karte' && !preview ? body : `<a class="skip" href="#inhalt">${T('Zum Inhalt', 'Skip to content')}</a>${release || edit ? '' : `<p class="note" style="max-width:none">${T('Vorschau. Alles mit «folgt» ist noch nicht bestätigt.', 'Preview. “To follow” means not confirmed yet.')}</p>`}
 <header class="top"><div class="in"><a class="logo" href="${href('home')}" aria-label="${T('Hyakai, Startseite', 'Hyakai, home')}">${logo}</a><nav aria-label="${T('Hauptmenü', 'Main menu')}">${nav(cur)}</nav><a class="lang" href="${twin(cur)}" hreflang="${other}" lang="${other}" data-lang="${other}" aria-label="${T('English version', 'Deutsche Version')}">${other.toUpperCase()}</a><a class="btn" ${book()}>${T('Reservieren', 'Reserve')}</a></div></header>

@@ -14,8 +14,8 @@
   };
   addEventListener('hashchange', () => {
     if (window.hyakaiStale && location.hash !== '#karte') { location.reload(); return; } // something was published: draw all pages again
-    let lift; try { lift = sessionStorage.getItem('lift'); sessionStorage.removeItem('lift'); } catch { /* private mode */ }
-    if (lift && document.startViewTransition) document.startViewTransition(() => show(false, true)); else show();
+    let lift; try { lift = sessionStorage.getItem('lift') || (['', '#home'].includes(location.hash) && sessionStorage.getItem('from')); sessionStorage.removeItem('lift'); } catch { /* private mode */ }
+    if (lift && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(() => show(false, true)); else show();
   });
   document.querySelector('.lang').addEventListener('click', e => {
     e.preventDefault();

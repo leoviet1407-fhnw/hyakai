@@ -6,7 +6,7 @@
   const root = document.documentElement;
 
   // Press a floor: one camera move into the room. It ends exactly where the floor page shows
-  // the same picture, so the page change itself is invisible. Going home plays it backwards.
+  // the same picture, so the page change itself is invisible. Going home is a plain soft fade.
   // ROOMS = [x, y, width, height] of each room picture inside the drawing (see scripts/photo-art.py).
   const ROOMS = {
     wide: { size: 1600, og: [354, 422, 552, 173], eg: [912, 716, 632, 250] },
@@ -14,7 +14,7 @@
   };
   const EASE = 'cubic-bezier(.62,.02,.16,1)';
 
-  function camera(floor, back) {
+  function camera(floor) {
     const phone = matchMedia('(max-width:700px)').matches, art = phone ? ROOMS.phone : ROOMS.wide;
     const scene = stage.querySelector('.scene'), veil = stage.querySelector('.veil'), close = scene.querySelector(`[data-room=${floor}]`);
     const box = stage.getBoundingClientRect(), k = box.width / art.size, [x, y, w, h] = art[floor].map(n => n * k);
@@ -29,7 +29,7 @@
     const to = `translate(${W / 2 - box.left - (x + w / 2) * s}px,${top + H / 2 - box.top - (y + h / 2) * s}px) scale(${s})`;
     veil.style.top = top + H + 'px';
 
-    const o = { duration: back ? 750 : 900, easing: EASE, fill: 'both', direction: back ? 'reverse' : 'normal' };
+    const o = { duration: 900, easing: EASE, fill: 'both' };
     const run = [
       scene.animate({ transform: ['translate(0px,0px) scale(1)', to] }, o),
       close.animate({ opacity: [0, 1, 1], offset: [0, .45, 1] }, o),
@@ -42,7 +42,7 @@
       document.body.append(ghost);
       run.push(ghost.animate({ opacity: [0, 1] }, { ...o, duration: 400 }));
     }
-    const reset = () => { run.forEach(a => a.cancel()); ghost?.remove(); stage.classList.remove('go', 'back'); };
+    const reset = () => { run.forEach(a => a.cancel()); ghost?.remove(); stage.classList.remove('go'); };
     return { done: Promise.all(run.map(a => a.finished)), reset };
   }
 
@@ -54,23 +54,20 @@
       const a = e.target.closest('[data-floor]');
       if (!a || calm.matches || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      if (move && !stage.classList.contains('back')) return;
-      move?.reset(); // still pulling back out of a room: this press wins
+      if (move) return;
       stage.classList.add('go');
       store.set('arrive', '1');
       move = camera(a.dataset.floor);
       move.done.then(() => { location.href = a.getAttribute('href'); }, () => {});
     });
-    // Arriving home from a floor: the camera pulls back out of that room.
+    // Arriving home. From a floor the pages fade into each other (view transition); older browsers fade the building in.
     window.hyakaiHome = () => {
       move?.reset(); move = null;
       const from = store.get('from'); store.set('from', '');
       if (store.get('seen')) root.classList.add('seen'); else store.set('seen', '1');
-      if (!from || calm.matches) return;
-      root.classList.add('seen'); stage.classList.add('go', 'back');
-      const m = move = camera(from, true);
-      const end = () => { if (move === m) { m.reset(); move = null; } };
-      m.done.then(end, end);
+      if (!from) return;
+      root.classList.add('seen');
+      if (!document.startViewTransition && !calm.matches) stage.animate({ opacity: [0, 1] }, { duration: 450, easing: 'ease-out' });
     };
     if (!document.querySelector('[data-view]')) addEventListener('pageshow', window.hyakaiHome);
   }
