@@ -32,7 +32,7 @@ const hit = (k, d) => `<a href="${href(c.floors[k].slug)}" data-floor="${k}" tab
 
 const home = `<h1 class="skip">Hyakai Winterthur: ${esc(og.name)}, ${esc(eg.name)}</h1>
 <div class="stage"><div class="scene"><i class="edge l"></i><i class="edge r"></i>${art('facade', 'phone', 'fetchpriority="high"')}
-<div class="floor og">${art('floor-og', 'phone-og')}</div><div class="floor eg">${art('floor-eg', 'phone-eg')}</div>${art('room-og', 'room-og-phone', 'class="close" data-room="og" fetchpriority="low"')}${art('room-eg', 'room-eg-phone', 'class="close" data-room="eg" fetchpriority="low"')}</div><div class="veil"></div>
+<div class="floor og">${art('floor-og', 'phone-og')}</div><div class="floor eg"><i class="edge l lit"></i><i class="edge r lit"></i>${art('floor-eg', 'phone-eg')}</div>${art('room-og', 'room-og-phone', 'class="close" data-room="og" fetchpriority="low"')}${art('room-eg', 'room-eg-phone', 'class="close" data-room="eg" fetchpriority="low"')}</div><div class="veil"></div>
 <svg class="hit" viewBox="0 0 1600 1000" aria-hidden="true">${hit('og', 'M354 422H1530V604H912V598H354Z')}${hit('eg', 'M912 604H1560V975H900V716H912Z')}</svg>
 <svg class="hit p" viewBox="0 0 780 1440" aria-hidden="true">${hit('og', 'M20 280H760V734H20Z')}${hit('eg', 'M20 734H760V1440H20Z')}</svg>
 <p class="hint">${T('Drücken Sie auf eine Etage', 'Press a floor')}</p>${label(og, 'og')}${label(eg, 'eg')}</div>

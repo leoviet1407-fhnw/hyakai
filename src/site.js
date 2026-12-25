@@ -7,10 +7,10 @@
 
   // Press a floor: one camera move into the room. It ends exactly where the floor page shows
   // the same picture, so the page change itself is invisible. Going home plays it backwards.
-  // ROOMS = [x, y, width, height] of each room picture inside the drawing (see scripts/render-art.mjs).
+  // ROOMS = [x, y, width, height] of each room picture inside the drawing (see scripts/photo-art.py).
   const ROOMS = {
     wide: { size: 1600, og: [354, 422, 552, 173], eg: [912, 716, 632, 250] },
-    phone: { size: 780, og: [34, 284, 712, 440], eg: [22, 862, 736, 490] },
+    phone: { size: 780, og: [40, 300, 702, 346], eg: [22, 862, 736, 490] },
   };
   const EASE = 'cubic-bezier(.62,.02,.16,1)';
 
