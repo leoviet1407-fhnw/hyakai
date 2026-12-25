@@ -1,5 +1,6 @@
 // Renders the approved façade SVG into web images: one unlit base, one transparent layer per floor, plus crops.
 // The room crops below must match ROOMS in src/site.js, so the zoom lands exactly on the floor page.
+// The desktop pictures are the realistic ones now (scripts/photo-art.py); run that afterwards, it replaces the desktop files.
 // Usage: node scripts/render-art.mjs desktop.svg phone.svg   (needs playwright)
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

@@ -14,14 +14,14 @@
     "og": {
       "slug": "thai-viet", "about": "Thailändische und vietnamesische Küche im Restaurant Hyakai in den Archhöfen Winterthur.", "aboutEn": "Thai and Vietnamese cooking at the Hyakai restaurant, Archhöfe Winterthur.", "name": "Thai & Viet", "where": "Oben, 1. OG", "whereEn": "1st floor",
       "buffet": { "days": "Montag bis Freitag", "daysEn": "Monday to Friday", "hours": "11 bis 14 Uhr", "hoursEn": "11:00 to 14:00", "price": null, "reserve": null, "dishes": [ { "title": "Buffet", "items": [] } ] },
-      "alt": "Zeichnung der Fenster im 1. Obergeschoss: rote Sitznische, offene Küche mit Wok, rote Laternen über einem gedeckten Tisch",
-      "altEn": "Drawing of the first floor windows: red booth, open kitchen with a wok, red lanterns above a set table",
+      "alt": "Blick durch die Fenster im 1. Obergeschoss: rote Laternen über gedeckten Tischen, warmes Licht",
+      "altEn": "View through the first floor windows: red lanterns above set tables, warm light",
       "menu": [ { "title": "Thai", "items": [] }, { "title": "Viet", "items": [] } ]
     },
     "eg": {
       "slug": "tapas-vino", "about": "Italienische Tapas und Wein im Restaurant Hyakai in den Archhöfen Winterthur.", "aboutEn": "Italian tapas and wine at the Hyakai restaurant, Archhöfe Winterthur.", "name": "Tapas & Vino", "where": "Unten, EG", "whereEn": "Ground floor",
-      "alt": "Zeichnung des Erdgeschosses: Weinbar mit Marmortheke, Weinregal und gedeckte Tische unter roten Schirmen",
-      "altEn": "Drawing of the ground floor: wine bar with a marble counter, wine wall and set tables under red parasols",
+      "alt": "Das Erdgeschoss am Abend: Bar, Weinregal und gedeckte Tische unter roten Schirmen",
+      "altEn": "The ground floor in the evening: bar, wine wall and set tables under red parasols",
       "menu": [ { "title": "Tapas", "items": [] }, { "title": "Vino", "items": [] } ]
     }
   }
