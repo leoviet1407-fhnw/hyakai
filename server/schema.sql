@@ -4,12 +4,6 @@ create table if not exists reservations (
   source text not null, status text not null, lang text not null default 'de', token_hash text not null unique, created_at timestamptz not null default now()
 );
 create index if not exists reservations_day on reservations (day);
--- One row per table and quarter hour. The primary key is what makes a double booking impossible.
-create table if not exists table_slots (
-  floor text not null, table_id text not null, day text not null, slot int not null,
-  reservation_id uuid not null references reservations (id) on delete cascade,
-  primary key (floor, day, table_id, slot)
-);
 create table if not exists attempts (key text not null, at timestamptz not null default now());
 create index if not exists attempts_key on attempts (key, at);
 -- Group requests from guests; the team marks them as done.
@@ -29,3 +23,11 @@ create table if not exists photos (id uuid primary key, data bytea not null, cre
 create table if not exists settings (key text primary key, value text not null);
 -- What was live after each publication, so the team can go back. The newest 50 are kept.
 create table if not exists versions (id serial primary key, created_at timestamptz not null default now(), changed jsonb not null, content jsonb not null);
+-- The team's side: a note, a counter against overwriting, more links for the same guest, the reminder. table_id is no longer used.
+alter table reservations alter column table_id set default '';
+alter table reservations add column if not exists note text not null default '';
+alter table reservations add column if not exists rev int not null default 1;
+alter table reservations add column if not exists links text[] not null default '{}';
+alter table reservations add column if not exists reminded boolean not null default false;
+-- Times without online bookings. floor '' means both.
+create table if not exists blocks (id uuid primary key, floor text not null, day text not null, start_min int not null, end_min int not null, note text not null default '');

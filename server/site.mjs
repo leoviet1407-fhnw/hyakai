@@ -10,6 +10,7 @@ import { PARTS, liveContent } from '../src/content.js';
 import { speak } from '../src/words.js';
 import { createParty } from '../src/party.js';
 import { guestPage, listPage } from '../src/party-pages.js';
+import { deskPage } from '../src/desk-page.js';
 import { site as pages } from '../src/templates.mjs';
 import { site, base, first, logo } from './config.mjs';
 
@@ -28,7 +29,7 @@ export function createSite(env, { siteUrl, onPool }) {
     if (!env.DATABASE_URL) return { store: memoryStore(), handle: closed, party: closed };
     const store = await postgresStore(env.DATABASE_URL, onPool);
     const team = env.TEAM_PASSWORD ? teamLogin({ password: env.TEAM_PASSWORD, secret: env.SESSION_SECRET || await store.secret(), secure: siteUrl.startsWith('https:') }) : noTeam;
-    return { store, party: createParty({ store, team }), handle: createApp({ base, first, mail, siteUrl, notify: env.BOOKING_EMAIL, store, team }) };
+    return { store, party: createParty({ store, team }), handle: createApp({ base, first, mail, mails: !!env.RESEND_API_KEY, siteUrl, notify: env.BOOKING_EMAIL, store, team }) };
   }
   const contents = async () => (await open()).store.contents();
   const within = (work, ms) => { let t; return Promise.race([work, new Promise((_, no) => { t = setTimeout(() => no(new Error('no answer in time')), ms); })]).finally(() => clearTimeout(t)); };
@@ -50,8 +51,8 @@ export function createSite(env, { siteUrl, onPool }) {
       return (/^\/api\/(team\/)?party(\/|$)/.test(url.pathname) ? app.party : app.handle)(request, { ip });
     }
     if (url.pathname === '/robots.txt') return new Response(release ? `User-agent: *\nDisallow: /api/\n\nSitemap: ${site.siteUrl}sitemap.xml\n` : 'User-agent: *\nDisallow: /\n', { headers: { 'content-type': 'text/plain' } });
-    // The invitation to the opening party and its guest list: pages of their own, outside the editor.
-    const own = { '/einladung.html': guestPage, '/gaeste.html': listPage }[url.pathname];
+    // The team's reservations, the invitation to the opening party and its guest list: pages of their own, outside the editor.
+    const own = { '/einladung.html': guestPage, '/gaeste.html': listPage, '/team.html': deskPage }[url.pathname];
     if (own) return new Response(own, { headers: { 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'x-robots-tag': 'noindex' } });
     const [, en, name] = /^\/(en\/)?([^/]*)$/.exec(url.pathname) ?? [], ext = extname(url.pathname);
     if (name !== undefined && (!name || ext === '.html')) return page(name || 'index.html', en ? 'en' : 'de');

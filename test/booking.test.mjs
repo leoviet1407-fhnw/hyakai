@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 
 const all = d => Object.fromEntries(['so', 'mo', 'di', 'mi', 'do', 'fr', 'sa'].map(k => [k, d]));
 const cfg = { from: '2027-02-01', stayMinutes: 120, lastStartBeforeClose: 90, stepMinutes: 15, maxGuests: 6, leadMinutes: 60, daysAhead: 90, cancelHours: 3, closedDays: ['2027-02-10'],
-  floors: { og: { hours: { ...all([['17:30', '22:00']]), mo: [] }, tables: [{ id: 'O1', seats: 2 }, { id: 'O2', seats: 4 }] }, eg: { hours: all([['17:00', '22:00']]), tables: [{ id: 'E1', seats: 8 }] } } };
+  floors: { og: { hours: { ...all([['17:30', '22:00']]), mo: [] }, seats: 4 }, eg: { hours: all([['17:00', '22:00']]), seats: 8 } } };
 const c = JSON.parse(readFileSync(new URL('../content/site.json', import.meta.url))), first = firstContent(c, cfg);
 const secret = 'x'.repeat(32), password = 'lang-genug-123';
 
@@ -35,22 +35,22 @@ for (const kind of ['memory', ...(process.env.TEST_DATABASE_URL ? ['postgres'] :
     assert.deepEqual((await free({ datum: '2027-02-10' })).zeiten, [], 'closed day');
     assert.deepEqual((await free({ datum: '2027-01-30' })).zeiten, [], 'before opening');
     assert.deepEqual((await free({ datum: '2027-06-30' })).zeiten, [], 'too far ahead');
-    assert.deepEqual((await free({ personen: 5 })).zeiten, [], 'no table that big upstairs');
+    assert.deepEqual((await free({ personen: 5 })).zeiten, [], 'more than fit upstairs');
     now = { day: '2027-02-03', min: 18 * 60 + 5 }; assert.equal((await free()).zeiten[0], '19:15', 'needs an hour notice'); now = { day: '2027-02-02', min: 600 };
   });
   let token;
   await t.test('confirms at once, by screen and mail', async () => {
     const r = await book(); assert.equal(r.http, 201); assert.equal(r.zeit, '19:00'); token = r.token;
     const m = mails.find(x => x.to === guest.email); assert.match(m.text, /bestätigt/); assert.ok(m.text.includes(`https://x.test/reservation.html#${token}`));
-    assert.ok(mails.some(x => x.to === 'team@example.ch')); assert.equal(r.tisch, undefined);
+    assert.ok(mails.some(x => x.to === 'team@example.ch'));
   });
-  await t.test('uses the bigger table next, then is full', async () => {
+  await t.test('fills the floor, then is full', async () => {
     assert.equal((await book()).http, 201);
     assert.equal((await book()).http, 409);
     const z = (await free()).zeiten; assert.ok(!z.includes('17:30') && !z.includes('20:45') && !z.includes('19:00'));
     assert.equal((await book({ etage: 'eg' })).http, 201, 'the other floor is separate');
   });
-  await t.test('guest cancels, table is free again', async () => {
+  await t.test('guest cancels, places are free again', async () => {
     assert.equal((await call('POST', '/api/reservation', { token })).stornierbar, true);
     assert.equal((await call('POST', '/api/reservation/stornieren', { token })).status, 'storniert');
     const n = mails.length; assert.equal((await call('POST', '/api/reservation/stornieren', { token })).status, 'storniert'); assert.equal(mails.length, n, 'no second mail');
@@ -61,7 +61,7 @@ for (const kind of ['memory', ...(process.env.TEST_DATABASE_URL ? ['postgres'] :
     const r = await book({ datum: '2027-02-04' }); now = { day: '2027-02-04', min: 16 * 60 + 1 };
     assert.equal((await call('POST', '/api/reservation/stornieren', { token: r.token })).code, 'frist'); now = { day: '2027-02-02', min: 600 };
   });
-  await t.test('20 guests at the same moment get 2 tables, never more', async () => {
+  await t.test('20 guests at the same moment get the 4 places, never more', async () => {
     const r = await Promise.all(Array.from({ length: 20 }, () => book({ datum: '2027-02-05' })));
     assert.equal(r.filter(x => x.http === 201).length, 2); assert.equal(r.filter(x => x.http === 409).length, 18);
   });
@@ -77,7 +77,7 @@ for (const kind of ['memory', ...(process.env.TEST_DATABASE_URL ? ['postgres'] :
     cookie = 'team=9999999999999.' + '0'.repeat(64); assert.equal((await call('GET', '/api/team/tag?datum=2027-02-05')).http, 401, 'forged cookie');
     cookie = (await call('POST', '/api/team/login', { passwort: password })).headers.get('set-cookie').split(';')[0];
     const d = await call('GET', '/api/team/tag?datum=2027-02-05'); assert.equal(d.reservationen.length, 2);
-    const p = await call('POST', '/api/team/reservieren', { etage: 'eg', datum: '2027-02-05', zeit: '18:00', personen: 8, name: 'Telefon' }); assert.equal(p.http, 201); assert.equal(p.tisch, 'E1');
+    const p = await call('POST', '/api/team/reservieren', { etage: 'eg', datum: '2027-02-05', zeit: '18:00', personen: 8, name: 'Telefon' }); assert.equal(p.http, 201);
     assert.equal((await call('POST', '/api/team/stornieren', { id: d.reservationen[0].id })).ok, true);
     assert.equal((await call('GET', '/api/team/tag?datum=2027-02-05')).reservationen.filter(r => r.status === 'bestaetigt').length, 2);
   });
@@ -120,7 +120,7 @@ for (const kind of ['memory', ...(process.env.TEST_DATABASE_URL ? ['postgres'] :
     const r = await Promise.all([1, 2].map(() => call('POST', '/api/team/veroeffentlichen', { stand }))); assert.deepEqual(r.map(x => x.http).sort(), [200, 409]);
     await save('partners', []); await publish();
   });
-  await t.test('opening hours, special days and tables: reservations follow', async () => {
+  await t.test('opening hours, special days and rules: reservations follow', async () => {
     const free = async day => (await call('GET', `/api/zeiten?etage=og&datum=${day}&personen=2`)).zeiten;
     const { hours, rules } = (await inside()).inhalt; assert.ok((await free('2027-04-07')).includes('17:30')); assert.deepEqual(await free('2027-04-05'), []);
     const held = await book({ datum: '2027-04-07', zeit: '20:00' }); assert.equal(held.http, 201);
@@ -135,9 +135,9 @@ for (const kind of ['memory', ...(process.env.TEST_DATABASE_URL ? ['postgres'] :
     assert.match(see('today', '2027-04-07'), />Heute: 17:00 bis 19:00/); assert.match(see('today', '2027-04-08'), /geschlossen/); assert.match(see('today', '2027-04-09'), /12:00 bis 14:00/); assert.match(see('today', '2027-01-02'), /Ab 1\. Februar 2027 geöffnet/); assert.match(see('week', '2027-04-07', 'en'), /Closed on 8 April 2027/); assert.match(see('week', '2027-04-07'), /9\. April 2027: 12:00/);
     assert.match(hoursHtml({ og: {}, eg: {}, closed: [] }, 'og', 'week', 'de', {}), /folgt/); assert.equal(openingSpec(now).find(s => s.dayOfWeek === 'Wednesday').opens, '17:00');
     await save('hours', hours); assert.equal((await publish()).ausserhalb.length, 0);
-    await save('rules', { ...rules, maxGuests: 4, og: [{ id: 'Neu', seats: 2 }] }); const t2 = await publish(); assert.equal(t2.ausserhalb.length > 0, true, 'the table of a booking is gone');
+    await save('rules', { ...rules, maxGuests: 4, ogSeats: 2 }); await publish();
     assert.equal((await book({ personen: 5 })).code, 'personen'); assert.equal((await call('GET', '/api/zeiten?etage=og&datum=2027-04-14&personen=3')).zeiten.length, 0);
-    for (const bad of [{ maxGuests: 0 }, { cancelHours: 'x' }, { og: [] }, { og: [{ id: 'A', seats: 2 }, { id: 'A', seats: 2 }] }, { from: '' }]) assert.equal((await save('rules', { ...rules, ...bad })).code, 'inhalt');
+    for (const bad of [{ maxGuests: 0 }, { cancelHours: 'x' }, { ogSeats: 0 }, { from: '' }]) assert.equal((await save('rules', { ...rules, ...bad })).code, 'inhalt');
     await save('rules', rules); await publish(); await call('POST', '/api/reservation/stornieren', { token: held.token });
   });
   await t.test('texts, partners, company and Google texts are checked', async () => {
@@ -228,4 +228,5 @@ test('words: checks and fallbacks', () => {
 test('content saved by the older editor still works', () => {
   const d = liveContent(first, { texts: { introTitle: 'Alt' }, photos: { og: [], eg: [] }, hours: { og: {}, eg: {}, closed: [] } }, cfg);
   assert.equal(d.texts.introTitle, 'Alt'); assert.equal(d.texts.ogName, 'Thai & Viet'); assert.equal(d.photos.ogHero, null);
+  const { ogSeats, egSeats, ...old } = first.rules; assert.equal(liveContent(first, { rules: { ...old, og: [{ id: 'O1', seats: 2 }, { id: 'O2', seats: 6 }] } }, cfg).rules.ogSeats, 8, 'tables from before become seats');
 });

@@ -13,26 +13,28 @@ export function zurichNow(date = new Date()) {
 }
 const minutesUntil = (now, day, min) => (dayNumber(day) - dayNumber(now.day)) * 1440 + min - now.min;
 
-// Every possible start on a day, before looking at tables.
-export function starts(cfg, floor, day) {
+// Opening times of a floor on a day, as [from, to] in minutes. Closing after midnight is more than 1440.
+export function spansOn(cfg, floor, day) {
   if (cfg.closedDays.includes(day) || day < cfg.from) return [];
-  const out = [];
   const spans = cfg.special?.find(s => s.day === day)?.[floor] ?? cfg.floors[floor].hours[DAYS[new Date(day + 'T00:00:00Z').getUTCDay()]] ?? [];
-  for (const [a, b] of spans) {
-    const close = toMin(b) <= toMin(a) ? toMin(b) + 1440 : toMin(b); // open past midnight
-    for (let s = toMin(a); s < 1440 && s <= close - cfg.lastStartBeforeClose; s += cfg.stepMinutes) out.push({ start: s, end: Math.min(s + cfg.stayMinutes, close) });
+  return spans.map(([a, b]) => [toMin(a), toMin(b) <= toMin(a) ? toMin(b) + 1440 : toMin(b)]);
+}
+// Every possible start on a day, before looking at free places.
+export function starts(cfg, floor, day) {
+  const out = [];
+  for (const [open, close] of spansOn(cfg, floor, day)) {
+    for (let s = open; s < 1440 && s <= close - cfg.lastStartBeforeClose; s += cfg.stepMinutes) out.push({ start: s, end: Math.min(s + cfg.stayMinutes, close) });
   }
   return out;
 }
-export const slotsOf = (cfg, { start, end }) => { const s = []; for (let m = start; m < end; m += cfg.stepMinutes) s.push(m); return s; };
-
-// Free start times with the tables that fit, smallest first. `taken` is a set of "table|slot".
-export function freeTimes(cfg, { floor, day, guests, now, team = false }, taken) {
-  if (!team && (guests > cfg.maxGuests || day > addDays(now.day, cfg.daysAhead))) return [];
-  const fits = cfg.floors[floor].tables.filter(t => t.seats >= guests).sort((a, b) => a.seats - b.seats);
-  return starts(cfg, floor, day)
-    .filter(t => minutesUntil(now, day, t.start) >= (team ? -cfg.stayMinutes : cfg.leadMinutes))
-    .map(t => ({ ...t, tables: fits.filter(x => slotsOf(cfg, t).every(s => !taken.has(`${x.id}|${s}`))).map(x => x.id) }))
-    .filter(t => t.tables.length);
+// The most guests who are there at the same moment between start and end. list: reservations of one floor and day.
+export function peak(list, start, end) {
+  const there = m => list.reduce((n, r) => n + (r.status !== 'storniert' && r.start <= m && r.end > m ? r.guests : 0), 0);
+  return Math.max(there(start), ...list.filter(r => r.start > start && r.start < end).map(r => there(r.start)));
+}
+// Times that guests can still book. list: reservations of this floor and day.
+export function freeTimes(cfg, { floor, day, guests, now }, list) {
+  if (guests > cfg.maxGuests || day > addDays(now.day, cfg.daysAhead)) return [];
+  return starts(cfg, floor, day).filter(t => minutesUntil(now, day, t.start) >= cfg.leadMinutes && peak(list, t.start, t.end) + guests <= cfg.floors[floor].seats);
 }
 export const canCancel = (cfg, r, now) => r.status === 'bestaetigt' && minutesUntil(now, r.day, r.start) >= cfg.cancelHours * 60;

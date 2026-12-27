@@ -1,0 +1,7 @@
+/* The line at the top of every staff page, see staff-nav.js. */
+.staff-nav{display:flex;align-items:stretch;justify-content:space-between;gap:12px;min-height:52px;padding:0 20px;background:#0b0b0b;color:#f8f5eb;font:600 16px/1.2 Manrope,sans-serif}
+.staff-nav>div{display:flex;gap:24px;overflow-x:auto;scrollbar-width:none}
+.staff-nav a,.staff-nav #staff-out{flex:none;display:flex;align-items:center;min-height:52px;padding:0;border:0;border-block:3px solid transparent;background:none;color:inherit;font:inherit;text-decoration:none;cursor:pointer}
+.staff-nav a[aria-current]{border-color:transparent transparent #d4a154}.staff-nav a:hover,.staff-nav #staff-out:hover{text-decoration:underline;text-underline-offset:.3em}
+.staff-nav #staff-out{font-weight:500}.staff-nav :focus-visible{outline:3px solid #d4a154;outline-offset:-3px}
+@media(max-width:480px){.staff-nav{padding:0 16px;gap:16px;font-size:15px}.staff-nav>div{gap:18px}}

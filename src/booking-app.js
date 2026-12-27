@@ -1,19 +1,14 @@
 // The booking API: takes a web Request, returns a web Response. It knows nothing about the host.
 // store: where bookings live · mail(message): sends an e-mail · team: who may use the staff pages.
-import { freeTimes, slotsOf, canCancel, isDay, toMin, toTime, zurichNow } from './booking-core.js';
+import { freeTimes, canCancel, isDay, toMin, toTime, zurichNow } from './booking-core.js';
 import { outside } from './hours.js';
 import { PARTS, liveContent, rulesOf, same } from './content.js';
 import { WORDS, speak } from './words.js';
+import { json, Problem, hash, newToken, text, isEmail, niceDay } from './booking-help.js';
+import { deskRoutes } from './desk.js';
 
-const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
-// text: a key of words.js, for what guests read, or a plain German sentence for the team.
-class Problem extends Error { constructor(status, code, text, vars) { super(text); Object.assign(this, { status, code, vars }); } }
-const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
-const hash = async t => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
-const text = (v, max) => typeof v === 'string' ? v.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
-const niceDay = (d, lang) => new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'de-CH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
-
-export function createApp({ base, first, store, mail, team, siteUrl, notify, clock = () => zurichNow() }) {
+export function createApp({ base, first, store, mail, mails = true, team, siteUrl, notify, clock = () => zurichNow() }) {
+  // mails: is there a mail service at all?
   // base: content/booking.json · first: the content until the team publishes its own (content.js). load() gives what applies right now.
   const FLOORS = ['og', 'eg'];
   const pick = (all, draft) => Object.fromEntries(Object.keys(PARTS).flatMap(k => { const x = (draft && all['draft:' + k]) || all[k]; return x ? [[k, x.menu]] : []; }));
@@ -21,7 +16,7 @@ export function createApp({ base, first, store, mail, team, siteUrl, notify, clo
     const d = liveContent(first, pick(await store.contents()), base), of = lang => Object.fromEntries(FLOORS.map(k => [k, `${d.texts[k + 'Name']} (${(lang === 'en' && d.texts[k + 'WhereEn']) || d.texts[k + 'Where']})`]));
     return { d, cfg: rulesOf(base, d), names: { de: of('de'), en: of('en') }, say: { de: speak(d.words, 'de'), en: speak(d.words, 'en') } };
   }
-  const view = ({ cfg, names }, r, lang) => ({ etage: r.floor, ort: names[lang === 'en' ? 'en' : 'de'][r.floor], name: r.name, datum: r.day, tag: niceDay(r.day, lang), zeit: toTime(r.start), personen: r.guests, status: r.status, stornierbar: canCancel(cfg, r, clock()) });
+  const view = ({ cfg, names }, r, lang) => ({ etage: r.floor, ort: names[lang === 'en' ? 'en' : 'de'][r.floor], name: r.name, datum: r.day, tag: niceDay(r.day, lang), zeit: toTime(r.start), personen: r.guests, status: r.status === 'storniert' ? 'storniert' : 'bestaetigt', stornierbar: canCancel(cfg, r, clock()) });
   const summary = ({ names, say }, r, lang = 'de') => `${names[lang][r.floor]}\n${niceDay(r.day, lang)}, ${say[lang]('clock', { zeit: toTime(r.start) })}\n${say[lang](r.guests === 1 ? 'person' : 'persons', { anzahl: r.guests })}`;
   // A letter to a guest, in the words the team chose. Gaps without content leave no empty lines.
   const letter = (now, r, kind, more) => {
@@ -30,6 +25,8 @@ export function createApp({ base, first, store, mail, team, siteUrl, notify, clo
   };
   const post = async (to, subject, body) => { if (!to) return false; try { return await mail({ to, subject, text: body }) !== false; } catch (e) { console.error('mail failed:', e.message); return false; } };
 
+  const linkOf = (r, token) => `${siteUrl}${r.lang === 'en' ? 'en/' : ''}reservation.html#${token}`;
+
   function ask(v) {
     const floor = v.etage, day = v.datum, guests = Number(v.personen);
     if (!FLOORS.includes(floor)) throw new Problem(400, 'etage', 'errFloor');
@@ -37,41 +34,43 @@ export function createApp({ base, first, store, mail, team, siteUrl, notify, clo
     if (!Number.isInteger(guests) || guests < 1 || guests > 500) throw new Problem(400, 'personen', 'errGuests');
     return { floor, day, guests };
   }
-  const times = async (cfg, q, isTeam) => freeTimes(cfg, { ...q, now: clock(), team: isTeam }, await store.taken(q.floor, q.day));
+  // Free times for guests, without those the team has blocked.
+  async function times(cfg, q) {
+    const list = freeTimes(cfg, { ...q, now: clock() }, (await store.day(q.day)).filter(r => r.floor === q.floor)); if (!list.length) return list;
+    const blocks = (await store.blocks(q.day)).filter(b => !b.floor || b.floor === q.floor);
+    return list.filter(t => !blocks.some(b => t.start >= b.start && t.start < b.end));
+  }
 
-  async function book(body, isTeam, lang) {
+  async function book(body, lang) {
     const now = await load(), { cfg, names } = now, q = ask(body), name = text(body.name, 100), email = text(body.email, 200), phone = text(body.telefon, 40), wish = text(body.wuensche, 500);
     if (!name) throw new Problem(400, 'name', 'errName');
-    if (email ? !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email) : !isTeam) throw new Problem(400, 'email', 'errEmail');
-    if (!isTeam && phone.replace(/\D/g, '').length < 7) throw new Problem(400, 'telefon', 'errPhone');
-    if (!isTeam && q.guests > cfg.maxGuests) throw new Problem(400, 'personen', 'errTooBig', { personen: cfg.maxGuests });
-    const start = /^\d\d:\d\d$/.test(body.zeit ?? '') ? toMin(body.zeit) : -1;
-    const token = hex(crypto.getRandomValues(new Uint8Array(24)));
-    // Another guest may take a table between looking and saving; the store refuses it, and we try again.
-    for (let tries = 0; tries < 5; tries++) {
-      const t = (await times(cfg, q, isTeam)).find(x => x.start === start);
-      if (!t) break;
-      for (const table of t.tables) {
-        const r = { id: crypto.randomUUID(), ...q, start, end: t.end, table, name, email, phone, wish, source: isTeam ? 'team' : 'online', status: 'bestaetigt', lang, tokenHash: await hash(token) };
-        if (!await store.add(r, slotsOf(cfg, t))) continue;
-        const link = `${siteUrl}${lang === 'en' ? 'en/' : ''}reservation.html#${token}`;
-        const mailed = await letter(now, r, 'mail', { link });
-        if (!isTeam) await post(notify, `Neue Reservation: ${q.day} ${toTime(start)}, ${q.guests} P., ${names.de[q.floor]}`, `${summary(now, r)}\n\n${name}\n${phone}\n${email}\n${wish}\nTisch ${table}`);
-        return json({ ...view(now, r, lang), tisch: isTeam ? table : undefined, token: isTeam ? undefined : token, mail: mailed }, 201);
-      }
-    }
-    throw new Problem(409, 'zeit', 'errTaken');
+    if (!isEmail(email)) throw new Problem(400, 'email', 'errEmail');
+    if (phone.replace(/\D/g, '').length < 7) throw new Problem(400, 'telefon', 'errPhone');
+    if (q.guests > cfg.maxGuests) throw new Problem(400, 'personen', 'errTooBig', { personen: cfg.maxGuests });
+    const start = /^\d\d:\d\d$/.test(body.zeit ?? '') ? toMin(body.zeit) : -1, token = newToken();
+    const t = (await times(cfg, q)).find(x => x.start === start); if (!t) throw new Problem(409, 'zeit', 'errTaken');
+    const r = { id: crypto.randomUUID(), ...q, start, end: t.end, name, email, phone, wish, note: '', source: 'online', status: 'bestaetigt', lang, tokenHash: await hash(token) };
+    // Others may take the last places between looking and saving; then the store refuses it.
+    if (!await store.add(r, cfg.floors[q.floor].seats)) throw new Problem(409, 'zeit', 'errTaken');
+    const mailed = await letter(now, r, 'mail', { link: linkOf(r, token) });
+    await post(notify, `Neue Reservation: ${q.day} ${toTime(start)}, ${q.guests} P., ${names.de[q.floor]}`, `${summary(now, r)}\n\n${name}\n${phone}\n${email}\n${wish}`);
+    return json({ ...view(now, r, lang), token, mail: mailed }, 201);
   }
   async function byToken(body) {
     const r = /^[0-9a-f]{48}$/.test(body.token ?? '') && await store.byToken(await hash(body.token));
     if (!r) throw new Problem(404, 'token', 'errUnknown');
     return r;
   }
-  async function cancelled(r, byGuest) {
+  async function cancelled(r, byGuest, tell = true) {
     if (!await store.cancel(r.id)) return;
     const now = await load(), { names } = now;
-    await letter(now, r, 'off');
-    if (byGuest) await post(notify, `Storniert: ${r.day} ${toTime(r.start)}, ${r.guests} P., ${names.de[r.floor]}`, `${summary(now, r)}\n\n${r.name}\nTisch ${r.table}`);
+    if (tell) await letter(now, r, 'off');
+    if (byGuest) await post(notify, `Storniert: ${r.day} ${toTime(r.start)}, ${r.guests} P., ${names.de[r.floor]}`, `${summary(now, r)}\n\n${r.name}`);
+  }
+  // Existing bookings stay valid when the hours change, so the team hears which ones no longer fit.
+  async function gone() {
+    const { cfg } = await load();
+    return (await store.upcoming(clock().day)).filter(r => outside(cfg, r)).map(r => `${niceDay(r.day)}, ${toTime(r.start)}, ${r.name}`);
   }
   const limit = async (key, max, seconds) => { if (await store.hit(key, seconds) > max) throw new Problem(429, 'zu-viele', 'errOften'); };
 
@@ -80,7 +79,7 @@ export function createApp({ base, first, store, mail, team, siteUrl, notify, clo
     'POST /api/reservieren': async ({ body, ip, lang }) => {
       if (body.website) throw new Problem(400, 'formular', 'Das hat nicht geklappt.'); // hidden field that only bots fill in
       await limit('book:' + ip, 10, 600);
-      return book(body, false, lang);
+      return book(body, lang);
     },
     'POST /api/anfrage': async ({ body, ip, lang }) => {
       if (body.website) throw new Problem(400, 'formular', 'Das hat nicht geklappt.');
@@ -89,7 +88,7 @@ export function createApp({ base, first, store, mail, team, siteUrl, notify, clo
       if (!isDay(day) || day < clock().day || day < cfg.from) throw new Problem(400, 'datum', 'errGroupDate');
       if (!Number.isInteger(guests) || guests <= cfg.maxGuests || guests > 500) throw new Problem(400, 'personen', 'errGroupSmall', { personen: cfg.maxGuests + 1 });
       if (!r.name) throw new Problem(400, 'name', 'errName');
-      if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(r.email)) throw new Problem(400, 'email', 'errEmail');
+      if (!isEmail(r.email)) throw new Problem(400, 'email', 'errEmail');
       if (r.phone.replace(/\D/g, '').length < 7) throw new Problem(400, 'telefon', 'errPhone');
       await store.addRequest({ id: crypto.randomUUID(), ...r }); // saved first, so nothing is lost if the mail fails
       await post(notify, `Gruppenanfrage: ${day}, ${guests} P.`, `${niceDay(day)}${r.time ? `, ${r.time} Uhr` : ''}\n${guests} Personen\n${r.floor ? names.de[r.floor] : 'Etage offen'}\n\n${r.name}\n${r.company}\n${r.phone}\n${r.email}\n\n${r.message}`);
@@ -100,7 +99,7 @@ export function createApp({ base, first, store, mail, team, siteUrl, notify, clo
     'POST /api/reservation': async ({ body, lang }) => json(view(await load(), await byToken(body), lang)),
     'POST /api/reservation/stornieren': async ({ body, lang }) => {
       const r = await byToken(body), now = await load(), { cfg } = now;
-      if (r.status === 'bestaetigt') {
+      if (r.status !== 'storniert') {
         if (!canCancel(cfg, r, clock())) throw new Problem(409, 'frist', 'errLate', { stunden: cfg.cancelHours });
         await cancelled(r, true);
       }
@@ -113,19 +112,7 @@ export function createApp({ base, first, store, mail, team, siteUrl, notify, clo
       return json({ ok: true }, 200, { 'set-cookie': cookie });
     },
     'POST /api/team/logout': async () => json({ ok: true }, 200, { 'set-cookie': team.logout() }),
-    'GET /api/team/tag': async ({ q }) => {
-      if (!isDay(q.datum)) throw new Problem(400, 'datum', 'Bitte wählen Sie ein Datum.');
-      const now = await load();
-      return json({ tag: niceDay(q.datum), reservationen: (await store.day(q.datum)).map(r => ({ ...view(now, r, 'de'), id: r.id, bis: toTime(r.end), tisch: r.table, telefon: r.phone, email: r.email, wuensche: r.wish, quelle: r.source })) });
-    },
-    'GET /api/team/zeiten': async ({ q }) => json({ zeiten: (await times((await load()).cfg, ask(q), true)).map(t => toTime(t.start)) }),
-    'POST /api/team/reservieren': async ({ body }) => book(body, true, 'de'),
-    'POST /api/team/stornieren': async ({ body }) => {
-      const r = await store.byId(String(body.id ?? ''));
-      if (!r) throw new Problem(404, 'id', 'Diese Reservation haben wir nicht gefunden.');
-      await cancelled(r, false);
-      return json({ ok: true });
-    },
+    ...deskRoutes({ store, load, clock, letter, linkOf, mails, cancelled }),
     // The editor. It works on a draft; guests see it after publishing. stand: which version of each draft part this is.
     'GET /api/team/inhalt': async () => json(await draft()),
     'POST /api/team/entwurf': async ({ body }) => {
@@ -146,9 +133,7 @@ export function createApp({ base, first, store, mail, team, siteUrl, notify, clo
       const parts = Object.fromEntries(keys.map(k => [k, all['draft:' + k].menu]));
       if (!await store.publish(parts, Object.fromEntries(keys.map(k => [k, stand[k]])), keys)) throw late;
       if (parts.photos) await store.keepPhotos((await store.usedText()).match(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g) ?? []);
-      // Existing bookings stay valid, so the team hears which ones no longer fit.
-      const { cfg } = await load(), fits = !parts.hours && !parts.rules ? [] : (await store.upcoming(clock().day)).filter(r => outside(cfg, r));
-      return json({ ...await draft(), ausserhalb: fits.map(r => `${niceDay(r.day)}, ${toTime(r.start)}, ${r.name}, Tisch ${r.table}`) });
+      return json({ ...await draft(), ausserhalb: parts.hours || parts.rules ? await gone() : [] });
     },
     'POST /api/team/verwerfen': async () => { const all = await store.contents(); for (const k in PARTS) if (all['draft:' + k]) await store.drop('draft:' + k, all['draft:' + k].version); return json(await draft()); },
     // An earlier version becomes the draft, so it can be looked at before it goes live.
@@ -196,7 +181,7 @@ export function createApp({ base, first, store, mail, team, siteUrl, notify, clo
       }
       return await route({ q: Object.fromEntries(url.searchParams), body, ip, lang });
     } catch (e) {
-      if (e instanceof Problem && !WORDS[e.message]) return json({ fehler: e.message, code: e.code }, e.status);
+      if (e instanceof Problem && !WORDS[e.message]) return json({ fehler: e.message, code: e.code, ...e.more }, e.status);
       if (!(e instanceof Problem)) console.error(e);
       const say = await load().then(now => now.say[lang], () => speak({}, lang)); // the first words, if the database is away
       return e instanceof Problem ? json({ fehler: say(e.message, e.vars), code: e.code }, e.status) : json({ fehler: say('errServer'), code: 'server' }, 500);

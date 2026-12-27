@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
+import { peak } from '../src/booking-core.js';
 
 // onPool: lets the host look after idle connections.
 export async function postgresStore(url, onPool) {
@@ -16,35 +17,58 @@ export async function postgresStore(url, onPool) {
   }
   // The lock keeps two servers that start together from creating the tables at the same time.
   await query('select pg_advisory_xact_lock(20270201);' + readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
-  const row = r => r && { id: r.id, floor: r.floor, day: r.day, start: r.start_min, end: r.end_min, guests: r.guests, table: r.table_id, name: r.name, email: r.email, phone: r.phone, wish: r.wish, source: r.source, status: r.status, lang: r.lang };
+  const row = r => r && { id: r.id, floor: r.floor, day: r.day, start: r.start_min, end: r.end_min, guests: r.guests, name: r.name, email: r.email, phone: r.phone, wish: r.wish, note: r.note, source: r.source, status: r.status, lang: r.lang, rev: r.rev, at: r.created_at.toISOString() };
+  const isId = id => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
+  // Is there still place? One at a time per moment, so two guests cannot get the same last places.
+  async function fits(c, r, seats) {
+    await c.query('select pg_advisory_xact_lock(20270204)');
+    const { rows } = await c.query('select start_min as start, end_min as end, guests, status from reservations where floor = $1 and day = $2 and id <> $3', [r.floor, r.day, r.id]);
+    return peak(rows, r.start, r.end) + r.guests <= seats;
+  }
   async function transaction(work) {
     const c = await connect();
     try { await c.query('begin'); const out = await work(c); await c.query('commit'); return out; }
     catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
   }
   return {
-    async taken(floor, day) { return new Set((await query('select table_id, slot from table_slots where floor = $1 and day = $2', [floor, day])).rows.map(r => `${r.table_id}|${r.slot}`)); },
-    async add(r, slots) {
-      try {
-        return await transaction(async c => {
-          await c.query('insert into reservations (id, floor, day, start_min, end_min, guests, table_id, name, email, phone, wish, source, status, token_hash, lang) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)',
-            [r.id, r.floor, r.day, r.start, r.end, r.guests, r.table, r.name, r.email, r.phone, r.wish, r.source, r.status, r.tokenHash, r.lang]);
-          await c.query('insert into table_slots (floor, table_id, day, slot, reservation_id) select $1, $2, $3, unnest($4::int[]), $5', [r.floor, r.table, r.day, slots, r.id]);
-          return true;
-        });
-      } catch (e) { if (e.code === '23505' || e.code === '40P01') return false; throw e; } // taken by someone else a moment ago
-    },
-    async byToken(h) { return row((await query('select * from reservations where token_hash = $1', [h])).rows[0]); },
-    async byId(id) { return /^[0-9a-f-]{36}$/.test(id) ? row((await query('select * from reservations where id = $1', [id])).rows[0]) : undefined; },
-    async cancel(id) {
+    // seats: how many guests the floor holds; without it, the reservation is saved even if the floor is full. Returns false when there is no place left.
+    async add(r, seats) {
       return transaction(async c => {
-        const done = (await c.query("update reservations set status = 'storniert' where id = $1 and status = 'bestaetigt'", [id])).rowCount === 1;
-        if (done) await c.query('delete from table_slots where reservation_id = $1', [id]);
-        return done;
+        if (seats !== undefined && !await fits(c, r, seats)) return false;
+        await c.query('insert into reservations (id, floor, day, start_min, end_min, guests, table_id, name, email, phone, wish, note, source, status, token_hash, lang) values ($1,$2,$3,$4,$5,$6,\'\',$7,$8,$9,$10,$11,$12,$13,$14,$15)',
+          [r.id, r.floor, r.day, r.start, r.end, r.guests, r.name, r.email, r.phone, r.wish, r.note, r.source, r.status, r.tokenHash, r.lang]);
+        return true;
       });
     },
-    async day(d) { return (await query('select * from reservations where day = $1 order by start_min, table_id', [d])).rows.map(row); },
+    // undefined: somebody else has changed it meanwhile; false: no place left.
+    async change(r, rev, seats) {
+      return transaction(async c => {
+        if (seats !== undefined && !await fits(c, r, seats)) return false;
+        const done = await c.query('update reservations set floor = $3, day = $4, start_min = $5, end_min = $6, guests = $7, name = $8, email = $9, phone = $10, wish = $11, note = $12, status = $13, lang = $14, reminded = reminded and day = $4, rev = rev + 1 where id = $1 and rev = $2',
+          [r.id, rev, r.floor, r.day, r.start, r.end, r.guests, r.name, r.email, r.phone, r.wish, r.note, r.status, r.lang]);
+        return done.rowCount ? true : undefined;
+      });
+    },
+    async addLink(id, h) { await query('update reservations set links = links || $2::text where id = $1', [id, h]); },
+    async byToken(h) { return row((await query('select * from reservations where token_hash = $1 or $1 = any(links)', [h])).rows[0]); },
+    async byId(id) { return isId(id) ? row((await query('select * from reservations where id = $1', [id])).rows[0]) : undefined; },
+    async cancel(id) { return (await query("update reservations set status = 'storniert', rev = rev + 1 where id = $1 and status = 'bestaetigt'", [id])).rowCount === 1; },
+    async day(d) { return (await query('select * from reservations where day = $1 order by start_min, created_at', [d])).rows.map(row); },
     async upcoming(d) { return (await query("select * from reservations where day >= $1 and status = 'bestaetigt' order by day, start_min", [d])).rows.map(row); },
+    // The latest first. % and _ are ordinary letters here.
+    async search(words) {
+      const digits = words.replace(/\D/g, '').replace(/^(0041|41|0)/, '');
+      return (await query("select * from reservations where strpos(lower(name), lower($1)) > 0 or strpos(lower(email), lower($1)) > 0 or ($2 <> '' and strpos(regexp_replace(phone, '\\D', '', 'g'), $2) > 0) order by day desc, start_min desc limit 60", [words, digits.length > 3 ? digits : ''])).rows.map(row);
+    },
+    async blocks(d) { return (await query('select id, floor, start_min, end_min, note from blocks where day = $1 order by start_min', [d])).rows.map(b => ({ id: b.id, floor: b.floor, start: b.start_min, end: b.end_min, note: b.note })); },
+    async addBlock(b) { await query('insert into blocks (id, floor, day, start_min, end_min, note) values ($1,$2,$3,$4,$5,$6)', [b.id, b.floor, b.day, b.start, b.end, b.note]); },
+    async dropBlock(id) { if (isId(id)) await query('delete from blocks where id = $1', [id]); },
+    // Who gets a reminder now. Marked at once, so nobody gets two. Who has booked since yesterday needs none.
+    async due(today, until) { return (await query("update reservations set reminded = true where day > $1 and day <= $2 and status = 'bestaetigt' and email <> '' and not reminded and created_at < now() - interval '20 hours' returning *", [today, until])).rows.map(row); },
+    async notReminded(ids) { await query('update reservations set reminded = false where id = any($1::uuid[])', [ids]); },
+    async sweep(limit) {
+      await query('delete from reservations where day < $1', [limit]); await query("delete from requests where data->>'day' < $1", [limit]); await query('delete from blocks where day < $1', [limit]);
+    },
     // Contents: one entry per part, { og: { version, menu } }. Drafts have the same names with 'draft:' in front.
     async contents() { return Object.fromEntries((await query('select floor, version, menu from menus')).rows.map(r => [r.floor, { version: r.version, menu: r.menu }])); },
     async saveMenu(floor, menu, version) {

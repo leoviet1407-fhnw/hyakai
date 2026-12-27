@@ -1,22 +1,32 @@
+import { peak } from './booking-core.js';
 // Keeps bookings in memory. Used by the preview and the tests; `save` lets the preview remember them on this device.
-export function memoryStore({ list = [], save = () => {}, saved = {}, keepMenus = () => {}, groups = [], keepGroups = () => {}, photos = {}, keepPhotos = () => {}, versions = [], keepVersions = () => {}, party, partyGuests = [] } = {}) {
-  const slots = new Map(), hits = new Map(), key = (r, s) => `${r.floor}|${r.day}|${r.table}|${s}`;
-  for (const r of list) if (r.status === 'bestaetigt') for (const s of r.slots) slots.set(key(r, s), r.id);
+export function memoryStore({ list = [], save = () => {}, saved = {}, keepMenus = () => {}, groups = [], keepGroups = () => {}, photos = {}, keepPhotos = () => {}, versions = [], keepVersions = () => {}, party, partyGuests = [], blocks = [] } = {}) {
+  const hits = new Map(), order = (a, b) => a.day.localeCompare(b.day) || a.start - b.start, copy = r => r && structuredClone(r);
+  for (const r of list) { r.rev ??= 1; r.note ??= ''; r.links ??= []; r.at ??= new Date().toISOString(); }
+  const fits = (r, seats) => seats === undefined || peak(list.filter(x => x.floor === r.floor && x.day === r.day && x.id !== r.id), r.start, r.end) + r.guests <= seats;
   return {
-    async taken(floor, day) { return new Set([...slots.keys()].filter(k => k.startsWith(`${floor}|${day}|`)).map(k => k.split('|').slice(2).join('|'))); },
-    async add(r, s) {
-      if (s.some(x => slots.has(key(r, x)))) return false;
-      s.forEach(x => slots.set(key(r, x), r.id)); list.push({ ...r, slots: s }); save(list); return true;
+    async add(r, seats) { if (!fits(r, seats)) return false; list.push({ ...r, rev: 1, links: [], at: new Date().toISOString() }); save(list); return true; },
+    async change(r, rev, seats) {
+      const old = list.find(x => x.id === r.id); if (!old || old.rev !== rev) return undefined; if (!fits(r, seats)) return false;
+      if (r.day !== old.day) old.reminded = false; Object.assign(old, r, { rev: rev + 1, links: old.links }); save(list); return true;
     },
-    async byToken(h) { return list.find(r => r.tokenHash === h); },
-    async byId(id) { return list.find(r => r.id === id); },
+    async addLink(id, h) { list.find(r => r.id === id)?.links.push(h); save(list); },
+    async byToken(h) { return copy(list.find(r => r.tokenHash === h || r.links.includes(h))); },
+    async byId(id) { return copy(list.find(r => r.id === id)); },
     async cancel(id) {
       const r = list.find(x => x.id === id);
       if (!r || r.status !== 'bestaetigt') return false;
-      r.status = 'storniert'; r.slots.forEach(s => slots.delete(key(r, s))); save(list); return true;
+      r.status = 'storniert'; r.rev++; save(list); return true;
     },
-    async day(d) { return list.filter(r => r.day === d).sort((a, b) => a.start - b.start || a.table.localeCompare(b.table)); },
-    async upcoming(d) { return list.filter(r => r.day >= d && r.status === 'bestaetigt').sort((a, b) => a.day.localeCompare(b.day) || a.start - b.start); },
+    async day(d) { return copy(list.filter(r => r.day === d).sort(order)); },
+    async upcoming(d) { return copy(list.filter(r => r.day >= d && r.status === 'bestaetigt').sort(order)); },
+    async search(words) { const w = words.toLowerCase(), d = words.replace(/\D/g, '').replace(/^(0041|41|0)/, ''); return copy(list.filter(r => r.name.toLowerCase().includes(w) || r.email.toLowerCase().includes(w) || (d.length > 3 && r.phone.replace(/\D/g, '').includes(d))).sort((a, b) => order(b, a)).slice(0, 60)); },
+    async blocks(d) { return copy(blocks.filter(b => b.day === d).sort((a, b) => a.start - b.start)); },
+    async addBlock(b) { blocks.push(b); },
+    async dropBlock(id) { blocks = blocks.filter(b => b.id !== id); },
+    async due(today, until) { const out = list.filter(r => r.day > today && r.day <= until && r.status === 'bestaetigt' && r.email && !r.reminded && Date.parse(r.at) < Date.now() - 72e6); out.forEach(r => { r.reminded = true; }); return copy(out); },
+    async notReminded(ids) { for (const r of list) if (ids.includes(r.id)) r.reminded = false; },
+    async sweep(limit) { for (let n = list.length; n--;) if (list[n].day < limit) list.splice(n, 1); groups = groups.filter(r => r.day >= limit); blocks = blocks.filter(b => b.day >= limit); save(list); },
     // Contents: one entry per part, { og: { version, menu } }. Drafts have the same names with 'draft:' in front.
     async contents() { return structuredClone(saved); },
     async saveMenu(floor, menu, version) { if ((saved[floor]?.version ?? 0) !== version) return 0; saved[floor] = { version: version + 1, menu }; keepMenus(saved); return version + 1; },

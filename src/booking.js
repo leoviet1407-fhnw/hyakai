@@ -1,4 +1,4 @@
-// Booking form, the guest's own reservation page and the team page. The rules live on the server.
+// Booking form, and the guest's own reservation page. The rules live on the server.
 {
   const { $, preview, T, W, el, api } = window.hyakai;
   const local = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
@@ -74,59 +74,5 @@
       try { ticket(own, await api('POST', '/api/reservation', { token }), token); } catch (e) { own.replaceChildren(el('p', { textContent: e.message })); }
     };
     if (preview) addEventListener('hyakai:view', e => { if (e.detail === 'reservation') load(); }); else { load(); addEventListener('hashchange', load); }
-  }
-
-  const app = $('team-app');
-  if (app) {
-    const login = $('team-login'), day = $('team-day'), add = $('team-form'), say = add.querySelector('.msg'), open = $('res-datum')?.dataset.from;
-    day.value = iso(new Date()); if (preview && open > day.value) day.value = open;
-    const locked = e => { if (e.code !== 'anmelden') return false; app.hidden = true; login.hidden = false; return true; };
-    const row = r => {
-      const out = el('button', { type: 'button', className: 'link', textContent: 'Stornieren' });
-      out.setAttribute('aria-label', `Reservation von ${r.name} stornieren`);
-      out.onclick = async () => {
-        if (!out.dataset.sure) { out.dataset.sure = 1; out.textContent = 'Wirklich stornieren?'; setTimeout(() => { delete out.dataset.sure; out.textContent = 'Stornieren'; }, 5000); return; }
-        try { await api('POST', '/api/team/stornieren', { id: r.id }); load(); } catch (e) { if (!locked(e)) say.textContent = e.message; }
-      };
-      return el('li', {}, el('b', { textContent: `${r.zeit}–${r.bis}` }), el('div', {}, el('strong', { textContent: r.name }), `${people(r.personen)}, Tisch ${r.tisch}`,
-        r.telefon ? el('a', { href: 'tel:' + r.telefon.replace(/[^\d+]/g, ''), textContent: r.telefon }) : null, r.wuensche ? el('p', { textContent: r.wuensche }) : null), out);
-    };
-    const load = async () => {
-      if (!day.value) return;
-      const asked = day.value;
-      try {
-        const d = await api('GET', '/api/team/tag' + query({ datum: asked }));
-        if (asked !== day.value) return;
-        app.hidden = false; login.hidden = true; $('team-title').textContent = d.tag;
-        $('team-list').replaceChildren(...[['og', 'Oben, 1. OG'], ['eg', 'Unten, EG']].map(([k, name]) => {
-          const all = d.reservationen.filter(r => r.etage === k), on = all.filter(r => r.status === 'bestaetigt'), off = all.length - on.length;
-          return el('section', {}, el('h3', { textContent: name }), el('p', { textContent: `${on.length} ${on.length === 1 ? 'Reservation' : 'Reservationen'}, ${people(on.reduce((n, r) => n + r.personen, 0))}${off ? `, ${off} storniert` : ''}` }), el('ul', {}, ...on.map(row)));
-        }));
-        await slots(); dispatchEvent(new Event('hyakai:team'));
-      } catch (e) { if (!locked(e)) { app.hidden = false; say.textContent = e.message; } }
-    };
-    const slots = async () => {
-      const f = add.elements; if (!f.personen.checkValidity()) return;
-      const { zeiten } = await api('GET', '/api/team/zeiten' + query({ etage: f.etage.value, datum: day.value, personen: f.personen.value }));
-      f.zeit.replaceChildren(...(zeiten.length ? zeiten.map(z => el('option', { textContent: z })) : [el('option', { value: '', textContent: 'nichts frei' })]));
-    };
-    day.addEventListener('change', load);
-    app.querySelectorAll('[data-step]').forEach(b => { b.onclick = () => { day.value = plus(day.value, +b.dataset.step); load(); }; });
-    add.addEventListener('change', e => { if (['etage', 'personen'].includes(e.target.name)) slots().catch(locked); });
-    add.addEventListener('submit', async e => {
-      e.preventDefault(); say.textContent = '';
-      try {
-        const r = await api('POST', '/api/team/reservieren', { ...Object.fromEntries(new FormData(add)), datum: day.value });
-        add.elements.name.value = add.elements.telefon.value = add.elements.wuensche.value = '';
-        say.textContent = `Eingetragen: ${r.name}, ${r.zeit} Uhr, Tisch ${r.tisch}.`; load();
-      } catch (x) { if (!locked(x)) say.textContent = x.message; }
-    });
-    login.addEventListener('submit', async e => {
-      e.preventDefault(); const m = login.querySelector('.msg'); m.textContent = '';
-      try { await api('POST', '/api/team/login', { passwort: login.elements.passwort.value }); login.reset(); load(); } catch (x) { m.textContent = x.message; }
-    });
-    $('team-out').onclick = async () => { await api('POST', '/api/team/logout', {}).catch(() => {}); if (preview) location.hash = 'home'; else { app.hidden = true; $('team-list').replaceChildren(); login.hidden = false; } };
-    if (preview) addEventListener('hyakai:view', e => { if (e.detail === 'team') load(); });
-    else { load(); setInterval(() => { if (!app.hidden && !document.hidden && !app.querySelector('[data-sure]')) load(); }, 60000); }
   }
 }

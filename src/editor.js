@@ -4,7 +4,7 @@
   const box = document.getElementById('editor'), kit = window.hyakaiKit;
   const { api, preview } = window.hyakai, el = (tag, props, ...kids) => window.hyakai.el(tag, props, ...kids.flat(9).filter(k => k != null && k !== false)), { base, PARTS, TEXTS, WORDS, GROUPS, RULES, COMPANY } = kit;
   const PAGES = [['home', 'Startseite'], ['thai-viet', 'og'], ['tapas-streetfood', 'eg'], ['mittagsbuffet', 'Mittagsbuffet'], ['gruppen', 'Gruppen'], ['reservieren', 'Reservieren'], ['kontakt', 'Kontakt'], ['impressum', 'Impressum'], ['datenschutz', 'Datenschutz'], ['reservation', 'Bestätigung und E-Mails'], ['404', 'Seite nicht gefunden']];
-  const NAMES = { og: 'Karte oben', eg: 'Karte unten', buffet: 'Buffet', events: 'Events', hours: 'Öffnungszeiten', rules: 'Tische und Reservationen', partners: 'Partner', texts: 'Texte und Kontakt', words: 'Knöpfe und Beschriftungen', photos: 'Fotos', legal: 'Firma und Datenschutz', google: 'Google-Texte' };
+  const NAMES = { og: 'Karte oben', eg: 'Karte unten', buffet: 'Buffet', events: 'Events', hours: 'Öffnungszeiten', rules: 'Regeln für Reservationen', partners: 'Partner', texts: 'Texte und Kontakt', words: 'Knöpfe und Beschriftungen', photos: 'Fotos', legal: 'Firma und Datenschutz', google: 'Google-Texte' };
   const WEEK = [['mo', 'Montag'], ['di', 'Dienstag'], ['mi', 'Mittwoch'], ['do', 'Donnerstag'], ['fr', 'Freitag'], ['sa', 'Samstag'], ['so', 'Sonntag']];
   const first = kit.firstContent(base.c, base.b), photo = id => window.hyakaiPhoto ? window.hyakaiPhoto(id) : '/api/foto?id=' + id;
   let data, stand = {}, own = [], versions = [], undo = [], dirty = new Set(), problem = '', saving = null, timer;
@@ -137,7 +137,7 @@
       }
       const w = WORDS[k], o = data.words;
       panel(w.name ?? plainText(o[k] || w.de).slice(0, 60), w.note ? note(w.note) : null, both('words', o, k, 'Text', { max: w.long ? 3000 : 400, long: w.long ?? (w.de.length > 50 ? 4 : 0), empty: w.de, emptyEn: w.en, hint: w.holes.length ? `${w.holes.map(h => `{${h}}`).join(', ')} füllt die Website selbst aus.` : 'Gilt überall, wo diese Beschriftung steht.' }),
-        /personen|stunden/.test(w.holes.join()) ? btn('Zahl ändern: Tische und Reservationen', () => jump('rules'), 'ed-wide') : null, btn('Ursprünglichen Text zurückholen', () => step('words', () => { o[k] = w.de; o[k + 'En'] = w.en; }), 'ed-wide'), back('Alle Texte', 'words'));
+        /personen|stunden/.test(w.holes.join()) ? btn('Zahl ändern: Regeln für Reservationen', () => jump('rules'), 'ed-wide') : null, btn('Ursprünglichen Text zurückholen', () => step('words', () => { o[k] = w.de; o[k + 'En'] = w.en; }), 'ed-wide'), back('Alle Texte', 'words'));
     },
     texts([, k]) { const f = TEXTS[k], t = data.texts, o = { max: f.max, long: f.long ? 5 : 0, hint: f.hint, empty: f.quiet ? 'Leer: wird nicht gezeigt' : f.need ? '' : 'Leer: folgt' }; panel(f.name, f.en ? both('texts', t, k, 'Text', o) : field('texts', t, k, 'Text', o)); },
     // Menus: og, eg, buffet · og.0 a section · og.0.2 a dish · og.0.+ a new one
@@ -192,11 +192,9 @@
       ui.side.scrollTop = at;
     },
     rules() {
-      const r = data.rules, at = ui.side.scrollTop, redo = () => PANELS.rules();
-      panel('Tische und Reservationen', data.rules && !own.includes('rules') ? note('Das sind Beispielwerte. Sobald Sie hier etwas ändern und die Öffnungszeiten eingetragen sind, verschwindet der Hinweis auf der Website.') : null,
-        ...Object.entries(RULES).map(([k, [min, max, st, name, hint]]) => field('rules', r, k, name, { type: 'number', min, max, step: st, hint })), field('rules', r, 'from', 'Erster Tag für Reservationen', { type: 'date' }),
-        ...['og', 'eg'].flatMap(k => [el('h3', { textContent: `Tische ${data.texts[k + 'Name']}` }), note(`${r[k].length} Tische, ${r[k].reduce((n, t) => n + (Number(t.seats) || 0), 0)} Plätze`), ...r[k].map((t, i) => el('div', { className: 'ed-table' }, field('rules', t, 'id', `Tisch ${i + 1}`, { max: 20 }), field('rules', t, 'seats', `Plätze an Tisch ${i + 1}`, { type: 'number', min: 1, max: 100, step: 1 }), btn('Löschen', () => { change('rules', '', () => r[k].splice(i, 1)); redo(); }, 'del', { ariaLabel: `Tisch ${t.id} löschen` }))),
-          btn('Tisch hinzufügen', () => { change('rules', '', () => { let n = r[k].length + 1; const l = k === 'og' ? 'O' : 'E'; while (r[k].some(t => t.id === l + n)) n++; r[k].push({ id: l + n, seats: 2 }); }); redo(); }, 'ed-wide')]));
+      const r = data.rules, at = ui.side.scrollTop;
+      panel('Regeln für Reservationen', data.rules && !own.includes('rules') ? note('Das sind Beispielwerte. Sobald Sie hier etwas ändern und die Öffnungszeiten eingetragen sind, verschwindet der Hinweis auf der Website.') : null,
+        ...Object.entries(RULES).map(([k, [min, max, st, name, hint]]) => field('rules', r, k, name, { type: 'number', min, max, step: st, hint })), field('rules', r, 'from', 'Erster Tag für Reservationen', { type: 'date' }));
       ui.side.scrollTop = at;
     },
     photos([, k, n]) {
@@ -230,7 +228,7 @@
     menue() {
       const t = data.texts, g = (title, rows) => [el('h3', { textContent: title }), items(rows.map(([name, path]) => [name, '', () => jump(path)]))], left = kit.openItems(live()).length;
       panel('Menü', items([['Alle Texte', 'Jeden Text auf der Website suchen und ändern', () => show('words')], [`Noch offen (${left})`, 'Was Gäste noch als «folgt» sehen', () => show('offen')], ['Frühere Versionen', 'Zu einem älteren Stand zurückgehen', () => show('versionen')], ['Zu den Reservationen', '', async () => { if (dirty.size && !await save()) return; location.href = box.dataset.team; }]]),
-        g('Karten', [[t.ogName, 'og'], [t.egName, 'eg'], ['Buffet', 'buffet']]), g('Betrieb', [['Öffnungszeiten und Feiertage', 'hours'], ['Tische und Reservationen', 'rules']]), g('Inhalte', [['Events', 'events'], ['Partner', 'partners'], [`Fotos ${t.ogName}`, 'photos.og'], [`Fotos ${t.egName}`, 'photos.eg'], [`Grosses Bild ${t.ogName}`, 'photos.og.hero'], [`Grosses Bild ${t.egName}`, 'photos.eg.hero'], ['Bild des Gebäudes', 'photos.building.hero'], ['Bild für geteilte Links', 'photos.share.hero']]),
+        g('Karten', [[t.ogName, 'og'], [t.egName, 'eg'], ['Buffet', 'buffet']]), g('Betrieb', [['Öffnungszeiten und Feiertage', 'hours'], ['Regeln für Reservationen', 'rules']]), g('Inhalte', [['Events', 'events'], ['Partner', 'partners'], [`Fotos ${t.ogName}`, 'photos.og'], [`Fotos ${t.egName}`, 'photos.eg'], [`Grosses Bild ${t.ogName}`, 'photos.og.hero'], [`Grosses Bild ${t.egName}`, 'photos.eg.hero'], ['Bild des Gebäudes', 'photos.building.hero'], ['Bild für geteilte Links', 'photos.share.hero']]),
         g('Kontakt und Rechtliches', [['Name des Restaurants', 'texts.brand'], ['Gebäude', 'texts.place'], ['Strasse', 'texts.street'], ['Ort', 'texts.city'], ['Telefon', 'texts.phone'], ['E-Mail', 'texts.email'], ['Instagram', 'texts.instagram'], ['Facebook', 'texts.facebook'], ['E-Mail: Bestätigung', 'words.mailText'], ['E-Mail: Stornierung', 'words.offText'], ['Zusatz in der Bestätigung per E-Mail', 'texts.mailNote'], ['Angaben zur Firma', 'legal.company'], ['Datenschutz', 'legal.checked'], ['Texte für Google', 'google']]));
     },
     offen() { const l = kit.openItems(live()); panel('Noch offen', l.length ? [note('Diese Angaben sehen Gäste noch als «folgt» oder als Beispiel.'), items(l.map(([name, path]) => [name, '', () => jump(path)]))] : note('Alles ist ausgefüllt.'), back('Zurück zum Menü', 'menue')); },

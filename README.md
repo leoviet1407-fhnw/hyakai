@@ -27,7 +27,7 @@ Environment variables, never files in this repository:
 - `content/`: first texts, menus, events and booking rules. What the team publishes lives in the database and replaces them.
 - `src/content.js`: everything the team can change, in one list, with its checks. A new editable part starts here.
 - `src/templates.mjs`: all pages, German and English side by side. `src/style.css`: the look.
-- `src/booking-core.js` rules, `src/booking-app.js` API, `src/booking.js` guest and staff booking pages. The database makes a double booking impossible (`server/schema.sql`).
+- `src/booking-core.js` rules, `src/booking-app.js` API, `src/booking.js` guest booking pages. The database makes a double booking impossible (`server/schema.sql`).
 - `src/menu.js`, `src/hours.js`, `src/texts.js`, `src/rules.js`: draw and check what the team can edit.
 - `src/words.js`: every button, label, message and e-mail in German and English, with the values the site fills in (`{name}`). A new text goes here, never straight into a template: the tests fail when a guest page shows a text or picture that cannot be pressed in the editor.
 - `src/editor.js`: "Website bearbeiten". It draws the real pages in the browser (`kit.js`, made by the build from the same templates) with `data-edit` marks; `src/editor-frame.js` runs inside that page view and reports what was pressed.
@@ -36,7 +36,15 @@ Environment variables, never files in this repository:
 - `scripts/`: how the drawings were recoloured and rendered.
 
 ## Staff pages
-`team.html` (reservations, group requests) and `karte.html` ("Website bearbeiten": all texts, menus, buffet, events, photos, opening hours, tables and booking rules, partners, company details, privacy page and Google texts). Guests don't see a link to them.
+`team.html` (reservations) and `karte.html` ("Website bearbeiten": texts, menus, buffet, events, photos, opening hours, partners, company details, privacy page and Google texts). Guests don't see a link to them.
+
+## Reservations for the team
+- One list per day and floor: time, name, number of guests. `src/desk.js` is the API, `src/desk-page.js`, `src/desk-client.js` and `src/desk.css` the page, in German and English. Seats per floor and the booking rules are changed there too (`team.html#regeln`).
+- There are no tables: a time is free while the guests who are there at the same moment fit into the seats of the floor.
+- Every change sends `rev`, so two tablets cannot overwrite each other. The answer `sicher` means: allowed, but ask first (closed or full); `trotzdem` saves it anyway.
+- Blocked times stop online bookings only. Opening hours and closed days belong to the editor.
+- `/api/taeglich` runs once a day (`vercel.json`): it sends reminders, if there is a mail service, and deletes reservations older than the months set in the rules.
+- `node scripts/desk-preview.mjs` makes a preview in one file with made-up guests.
 
 ## Invitation to the opening party
 - `einladung.html`: guests confirm yes or no and say how many are coming. `gaeste.html`: the team's guest list, with the total, a download and the settings (date, time, last day to answer, places). It uses the login of `team.html`. After a yes, guests can save the party in their calendar (`/api/party/kalender.ics`).
@@ -53,4 +61,4 @@ Environment variables, never files in this repository:
 - No people in the drawings, no pulsing effects. Nothing invented: what is not confirmed shows "folgt".
 
 ## Before the opening
-Confirm hours, tables, rules and company details; add an agreed time after which old bookings are deleted; complete the privacy page.
+Confirm hours, tables, rules and company details and how long old bookings are kept; complete the privacy page.
