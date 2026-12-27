@@ -1,5 +1,5 @@
 // Keeps bookings in memory. Used by the preview and the tests; `save` lets the preview remember them on this device.
-export function memoryStore({ list = [], save = () => {}, saved = {}, keepMenus = () => {}, groups = [], keepGroups = () => {}, photos = {}, keepPhotos = () => {}, versions = [], keepVersions = () => {} } = {}) {
+export function memoryStore({ list = [], save = () => {}, saved = {}, keepMenus = () => {}, groups = [], keepGroups = () => {}, photos = {}, keepPhotos = () => {}, versions = [], keepVersions = () => {}, party, partyGuests = [] } = {}) {
   const slots = new Map(), hits = new Map(), key = (r, s) => `${r.floor}|${r.day}|${r.table}|${s}`;
   for (const r of list) if (r.status === 'bestaetigt') for (const s of r.slots) slots.set(key(r, s), r.id);
   return {
@@ -39,6 +39,15 @@ export function memoryStore({ list = [], save = () => {}, saved = {}, keepMenus 
     async addRequest(r) { groups.push(r); keepGroups(groups); },
     async requests() { return groups.filter(r => !r.done).sort((a, b) => a.day.localeCompare(b.day)); },
     async closeRequest(id) { const r = groups.find(x => x.id === id); if (r) { r.done = true; keepGroups(groups); } },
+    async party() { return party; },
+    async saveParty(p) { party = p; },
+    async partyList() { return structuredClone(partyGuests).sort((a, b) => b.at.localeCompare(a.at) || a.email.localeCompare(b.email)); },
+    async partyAnswer(r, places) {
+      const others = partyGuests.filter(x => x.email !== r.email), left = places - others.reduce((n, x) => n + (x.coming ? x.guests : 0), 0);
+      if (places && r.coming && r.guests > left) return Math.max(0, left);
+      partyGuests = [...others, { ...r, at: new Date().toISOString() }]; return true;
+    },
+    async partyRemove(email) { partyGuests = partyGuests.filter(x => x.email !== email); },
     async hit(k, seconds) { const now = Date.now(), a = (hits.get(k) ?? []).filter(t => t > now - seconds * 1000); a.push(now); hits.set(k, a); return a.length; },
   };
 }

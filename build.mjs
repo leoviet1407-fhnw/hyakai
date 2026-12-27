@@ -14,7 +14,7 @@ const logo = readFileSync('src/logo.svg', 'utf8').trim(), first = firstContent(c
 
 rmSync(out, { recursive: true, force: true }); mkdirSync(out);
 cpSync('public', out, { recursive: true });
-const files = ['style.css', 'editor.css', 'site.js', 'common.js', 'booking.js', 'buffet.js', 'groups.js', 'editor.js', 'editor-frame.js', ...(preview ? ['preview.js'] : [])];
+const files = ['style.css', 'editor.css', 'site.js', 'common.js', 'booking.js', 'buffet.js', 'groups.js', 'editor.js', 'editor-frame.js', 'party.css', 'party-guest.js', 'party-list.js', ...(preview ? ['preview.js'] : [])];
 for (const f of files) cpSync('src/' + f, `${out}/${f}`);
 
 // Puts modules from src/ into one plain script. Each keeps its own scope; M holds what they export.

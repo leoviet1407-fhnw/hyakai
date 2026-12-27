@@ -16,6 +16,8 @@ create index if not exists attempts_key on attempts (key, at);
 create table if not exists requests (id uuid primary key, data jsonb not null, done boolean not null default false, created_at timestamptz not null default now());
 -- What the team can change, one row per part (menus, texts, hours, …) and one per unpublished draft. The version stops two people from overwriting each other.
 create table if not exists menus (floor text primary key, version int not null, menu jsonb not null, updated_at timestamptz not null default now());
+-- Answers to the invitation to the opening party. One per e-mail address; day is the party date the guest answered for.
+create table if not exists party_guests (email text primary key, name text not null, coming boolean not null, guests int not null, day text not null, lang text not null, at timestamptz not null default now());
 -- Photos added by the team, already made smaller.
 create table if not exists photos (id uuid primary key, data bytea not null, created_at timestamptz not null default now());
 create table if not exists settings (key text primary key, value text not null);

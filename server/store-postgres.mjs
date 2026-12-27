@@ -86,6 +86,23 @@ export async function postgresStore(url, onPool) {
     async addRequest({ id, ...data }) { await query('insert into requests (id, data) values ($1, $2)', [id, JSON.stringify(data)]); },
     async requests() { return (await query("select id, data from requests where not done order by data->>'day', created_at")).rows.map(r => ({ ...r.data, id: r.id })); },
     async closeRequest(id) { if (/^[0-9a-f-]{36}$/.test(id)) await query('update requests set done = true where id = $1', [id]); },
+    // The opening party: its settings, and the answers of the guests.
+    async party() { const r = (await query("select value from settings where key = 'party'")).rows[0]; return r && JSON.parse(r.value); },
+    async saveParty(p) { await query("insert into settings (key, value) values ('party', $1) on conflict (key) do update set value = $1", [JSON.stringify(p)]); },
+    async partyList() { return (await query('select email, name, coming, guests, day, lang, at from party_guests order by at desc, email')).rows.map(r => ({ ...r, at: r.at.toISOString() })); },
+    // Returns true, or how many places are left when there are too few. The lock keeps two guests from taking the same last place.
+    async partyAnswer(r, places) {
+      return transaction(async c => {
+        await c.query('select pg_advisory_xact_lock(20270203)');
+        if (places && r.coming) {
+          const left = places - (await c.query('select coalesce(sum(guests), 0)::int n from party_guests where coming and email <> $1', [r.email])).rows[0].n;
+          if (r.guests > left) return Math.max(0, left);
+        }
+        await c.query('insert into party_guests (email, name, coming, guests, day, lang) values ($1,$2,$3,$4,$5,$6) on conflict (email) do update set name = $2, coming = $3, guests = $4, day = $5, lang = $6, at = now()', [r.email, r.name, r.coming, r.guests, r.day, r.lang]);
+        return true;
+      });
+    },
+    async partyRemove(email) { await query('delete from party_guests where email = $1', [email]); },
     async hit(key, seconds) {
       await query("delete from attempts where at < now() - interval '1 day'");
       await query('insert into attempts (key) values ($1)', [key]);

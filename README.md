@@ -38,6 +38,12 @@ Environment variables, never files in this repository:
 ## Staff pages
 `team.html` (reservations, group requests) and `karte.html` ("Website bearbeiten": all texts, menus, buffet, events, photos, opening hours, tables and booking rules, partners, company details, privacy page and Google texts). Guests don't see a link to them.
 
+## Invitation to the opening party
+- `einladung.html`: guests confirm yes or no and say how many are coming. `gaeste.html`: the team's guest list, with the total, a download and the settings (date, time, last day to answer, places). It uses the login of `team.html`.
+- It stays closed until the team sets a date and a start time and ticks "Gäste können antworten" in `gaeste.html`.
+- Links in the e-mail: `einladung.html#ja&name=Anna%20Muster&email=anna%40example.ch` and the same with `#nein`. Encode name and e-mail with `encodeURIComponent`; leave out what is unknown, the page then asks for it. The part after # never reaches the server until the guest confirms, so opening a link saves nothing.
+- One answer per e-mail address; the newest counts. Texts are in `src/party-guest.js`, rules in `src/party.js`. `node scripts/party-preview.mjs` makes a preview in one file.
+
 ## Design rules
 - Colours: Oni Red #C51620, Deep Black #0B0B0B, Warm White #F8F5EB, Amber Gold #D4A154.
 - Raleway 300 to 600 for headlines and statements, Manrope 400 to 700 for everything else. Both are served from here, under the SIL Open Font License (texts in `public/`).
