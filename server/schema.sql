@@ -18,6 +18,7 @@ create table if not exists requests (id uuid primary key, data jsonb not null, d
 create table if not exists menus (floor text primary key, version int not null, menu jsonb not null, updated_at timestamptz not null default now());
 -- Answers to the invitation to the opening party. One per e-mail address; day is the party date the guest answered for.
 create table if not exists party_guests (email text primary key, name text not null, coming boolean not null, guests int not null, day text not null, lang text not null, at timestamptz not null default now());
+alter table party_guests add column if not exists start_time text not null default '';
 -- Photos added by the team, already made smaller.
 create table if not exists photos (id uuid primary key, data bytea not null, created_at timestamptz not null default now());
 create table if not exists settings (key text primary key, value text not null);

@@ -4,6 +4,17 @@ import { isDay, zurichNow } from './booking-core.js';
 
 export const PARTY = { open: false, day: '', from: '', to: '', until: '', perGuest: 6, places: 0 }; // places 0: no limit
 export const partyDay = (d, lang) => new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'de-CH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
+// The party as a calendar entry. Times are written in UTC, so every calendar shows them right. The fixed UID lets a guest who adds it again replace the old entry.
+const utc = (day, time, plus = 0) => {
+  const guess = Date.parse(`${day}T${time}:00Z`) + plus * 864e5, seen = zurichNow(new Date(guess)), shift = Date.parse(seen.day + 'T00:00:00Z') + seen.min * 6e4 - guess;
+  return new Date(guess - shift).toISOString().replace(/[-:]|\.\d+/g, '');
+};
+export const partyTimes = p => { const a = utc(p.day, p.from); return [a, p.to ? utc(p.day, p.to, p.to <= p.from ? 1 : 0) : a]; }; // no end known: only the start; an end before the start is after midnight
+export function partyIcs(p, lang, now = Date.now()) {
+  const [a, b] = partyTimes(p), en = lang === 'en';
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Hyakai//Opening party//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', 'UID:opening-party@hyakai.ch', `SEQUENCE:${Math.floor(now / 6e4)}`, `DTSTAMP:${new Date(now).toISOString().replace(/[-:]|\.\d+/g, '')}`,
+    `DTSTART:${a}`, ...(b !== a ? [`DTEND:${b}`] : []), `SUMMARY:${en ? 'Hyakai opening party' : 'Eröffnungsfeier Hyakai'}`, 'LOCATION:Hyakai\\, Archhöfe\\, Archplatz 2\\, 8400 Winterthur', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+}
 const SAY = {
   shut: ['Die Anmeldung ist geschlossen.', 'Sign-up is closed.'],
   answer: ['Bitte wählen Sie Ja oder Nein.', 'Please choose yes or no.'],
@@ -23,7 +34,7 @@ const whole = (v, min, max) => Number.isInteger(Number(v)) && Number(v) >= min &
 export function createParty({ store, team, clock = () => zurichNow() }) {
   const settings = async () => ({ ...PARTY, ...await store.party() });
   const takes = p => p.open && clock().day <= (p.until || p.day);
-  const view = async p => ({ full: p.places > 0 && (await store.partyList()).reduce((n, r) => n + (r.coming ? r.guests : 0), 0) >= p.places, day: p.day, from: p.from, to: p.to, until: p.until, perGuest: p.perGuest, takes: takes(p) });
+  const view = async p => ({ full: p.places > 0 && (await store.partyList()).reduce((n, r) => n + (r.coming ? r.guests : 0), 0) >= p.places, day: p.day, from: p.from, to: p.to, until: p.until, perGuest: p.perGuest, takes: takes(p), cal: p.day && p.from ? partyTimes(p) : null });
 
   function check(b) {
     const p = { open: b.open === true, day: text(b.day, 10), from: text(b.from, 5), to: text(b.to, 5), until: text(b.until, 10), perGuest: Number(b.perGuest), places: Number(b.places || 0) };
@@ -41,12 +52,16 @@ export function createParty({ store, team, clock = () => zurichNow() }) {
   }
   const routes = {
     'GET /api/party': async () => json(await view(await settings())),
+    'GET /api/party/kalender.ics': async ({ lang }) => {
+      const p = await settings(); if (!p.day || !p.from) return json({ fehler: 'Nicht gefunden.' }, 404);
+      return new Response(partyIcs(p, lang), { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'inline; filename="hyakai.ics"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+    },
     'POST /api/party': async ({ body, ip, lang }) => {
       if (body.website) throw new Stop(400, 'server'); // hidden field that only bots fill in
       if (await store.hit('party:' + ip, 600) > 20) throw new Stop(429, 'often');
       const p = await settings(); if (!takes(p)) throw new Stop(409, 'shut');
       if (typeof body.coming !== 'boolean') throw new Stop(400, 'answer');
-      const r = { coming: body.coming, name: text(body.name, 100), email: text(body.email, 200).toLowerCase(), guests: body.coming ? Number(body.guests) : 0, day: p.day, lang };
+      const r = { coming: body.coming, name: text(body.name, 100), email: text(body.email, 200).toLowerCase(), guests: body.coming ? Number(body.guests) : 0, day: p.day, start: p.from, lang };
       if (!r.name) throw new Stop(400, 'name');
       if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(r.email)) throw new Stop(400, 'email');
       if (r.coming && !whole(body.guests, 1, p.perGuest)) throw new Stop(400, 'guests', p.perGuest);

@@ -11,7 +11,7 @@ export const guestView = `<main id="invite"><section class="words"><header><img 
 <div id="p-fields"><label><span data-t="name"></span><input id="p-name" autocomplete="name" maxlength="100"></label><label><span data-t="email"></span><input id="p-email" type="email" autocomplete="email" maxlength="200"></label></div>
 <label class="trap" aria-hidden="true">Website<input id="p-website" tabindex="-1" autocomplete="off"></label>
 <button class="btn" id="p-send" data-t="send"></button><p id="p-msg" role="alert"></p><p class="small" id="p-until"></p><p class="small" data-t="privacy"></p></form>
-<div id="p-done" tabindex="-1" hidden><h2></h2><p></p><p></p><button type="button" class="plainlink" id="p-again" data-t="again"></button></div>
+<div id="p-done" tabindex="-1" hidden><h2></h2><p></p><p></p><div id="p-cal"><p data-t="cal"></p><a class="btn dark" id="p-ics" href="api/party/kalender.ics" data-t="calFile"></a><a class="btn dark" id="p-google" target="_blank" rel="noopener" data-t="calGoogle"></a></div><button type="button" class="plainlink" id="p-again" data-t="again"></button></div>
 <p id="p-shut" hidden data-t="shut"></p></section>
 <div class="wall" aria-hidden="true"><div class="arch"><img src="party.webp" alt=""><i></i></div></div></main>`;
 

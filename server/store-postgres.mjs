@@ -89,7 +89,7 @@ export async function postgresStore(url, onPool) {
     // The opening party: its settings, and the answers of the guests.
     async party() { const r = (await query("select value from settings where key = 'party'")).rows[0]; return r && JSON.parse(r.value); },
     async saveParty(p) { await query("insert into settings (key, value) values ('party', $1) on conflict (key) do update set value = $1", [JSON.stringify(p)]); },
-    async partyList() { return (await query('select email, name, coming, guests, day, lang, at from party_guests order by at desc, email')).rows.map(r => ({ ...r, at: r.at.toISOString() })); },
+    async partyList() { return (await query('select email, name, coming, guests, day, start_time as start, lang, at from party_guests order by at desc, email')).rows.map(r => ({ ...r, at: r.at.toISOString() })); },
     // Returns true, or how many places are left when there are too few. The lock keeps two guests from taking the same last place.
     async partyAnswer(r, places) {
       return transaction(async c => {
@@ -98,7 +98,7 @@ export async function postgresStore(url, onPool) {
           const left = places - (await c.query('select coalesce(sum(guests), 0)::int n from party_guests where coming and email <> $1', [r.email])).rows[0].n;
           if (r.guests > left) return Math.max(0, left);
         }
-        await c.query('insert into party_guests (email, name, coming, guests, day, lang) values ($1,$2,$3,$4,$5,$6) on conflict (email) do update set name = $2, coming = $3, guests = $4, day = $5, lang = $6, at = now()', [r.email, r.name, r.coming, r.guests, r.day, r.lang]);
+        await c.query('insert into party_guests (email, name, coming, guests, day, lang, start_time) values ($1,$2,$3,$4,$5,$6,$7) on conflict (email) do update set name = $2, coming = $3, guests = $4, day = $5, lang = $6, start_time = $7, at = now()', [r.email, r.name, r.coming, r.guests, r.day, r.lang, r.start]);
         return true;
       });
     },

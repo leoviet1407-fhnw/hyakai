@@ -11,11 +11,13 @@
     if (!r.ok) throw new Error(d.fehler); return d;
   }
   const shown = () => { const q = $('l-find').value.trim().toLowerCase(), s = $('l-show').value; return data.answers.filter(r => (!s || r.coming === (s === 'yes')) && `${r.name} ${r.email}`.toLowerCase().includes(q)); };
+  // Guests who answered for another date or start time; what they saved in their calendar is out of date too.
+  const moved = r => r.coming && (r.day !== data.settings.day || (r.start && r.start !== data.settings.from));
   function draw() {
     $('l-app').hidden = false; $('l-login').hidden = true;
     $('l-total').textContent = data.total + (data.settings.places ? ` von ${data.settings.places}` : ''); $('l-yes').textContent = data.yes; $('l-no').textContent = data.no;
-    const old = data.answers.filter(r => r.coming && r.day !== data.settings.day).length;
-    $('l-old').hidden = !old; $('l-old').textContent = `${old === 1 ? 'Eine Zusage kam' : old + ' Zusagen kamen'} für ein anderes Datum. Bitte fragen Sie diese Gäste noch einmal. Das alte Datum steht bei ihrer Antwort.`;
+    const old = data.answers.filter(moved).length;
+    $('l-old').hidden = !old; $('l-old').textContent = `${old === 1 ? 'Eine Zusage kam' : old + ' Zusagen kamen'} für ein anderes Datum oder eine andere Zeit. Bitte schreiben Sie diesen Gästen noch einmal, auch ihr Kalendereintrag ist veraltet. Das alte Datum steht bei ihrer Antwort.`;
     const rows = shown();
     $('l-rows').replaceChildren(...rows.map(r => {
       const cell = (l, ...k) => { const c = el('td', {}, ...k); c.dataset.l = l; return c; };
@@ -24,7 +26,7 @@
         if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Wirklich löschen?'; setTimeout(() => { delete del.dataset.sure; del.textContent = 'Löschen'; }, 4000); return; }
         try { data = await call('POST', '/api/team/party/remove', { email: r.email }); draw(); } catch (x) { $('l-msg').textContent = x.message; }
       };
-      return el('tr', {}, cell('Name', el('strong', { textContent: r.name })), cell('Antwort', (r.coming ? 'Kommt' : 'Kommt nicht') + (r.coming && r.day !== data.settings.day ? `, für ${shortDay(r.day)}` : '')), cell('Personen', r.coming ? String(r.guests) : '–'), cell('E-Mail', el('a', { href: 'mailto:' + encodeURIComponent(r.email).replace('%40', '@'), textContent: r.email })), cell('Geantwortet', when(r.at)), el('td', {}, del));
+      return el('tr', {}, cell('Name', el('strong', { textContent: r.name })), cell('Antwort', (r.coming ? 'Kommt' : 'Kommt nicht') + (moved(r) ? `, für ${shortDay(r.day)}${r.start ? ', ' + r.start : ''}` : '')), cell('Personen', r.coming ? String(r.guests) : '–'), cell('E-Mail', el('a', { href: 'mailto:' + encodeURIComponent(r.email).replace('%40', '@'), textContent: r.email })), cell('Geantwortet', when(r.at)), el('td', {}, del));
     }));
     $('l-empty').hidden = !!rows.length; $('l-empty').textContent = data.answers.length ? 'Keine Antwort passt zu Ihrer Suche.' : 'Noch keine Antworten. Sie erscheinen hier, sobald Gäste auf der Einladung antworten.';
   }

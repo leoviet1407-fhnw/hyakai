@@ -17,7 +17,7 @@ ${inline(guestView)}${inline(listView)}
 const core = (() => {${plain('booking-core.js', 'isDay, zurichNow')}})();
 const { createParty } = (({ isDay, zurichNow }) => {${plain('party.js', 'createParty')}})(core);
 const { memoryStore } = (() => {${plain('store-memory.js', 'memoryStore')}})();
-const guest = (name, coming, guests, at) => ({ name: name + ' (Beispiel)', email: name.toLowerCase().replace(' ', '.') + '@example.ch', coming, guests, day: '${day}', lang: 'de', at });
+const guest = (name, coming, guests, at) => ({ name: name + ' (Beispiel)', email: name.toLowerCase().replace(' ', '.') + '@example.ch', coming, guests, day: '${day}', start: '17:00', lang: 'de', at });
 const store = memoryStore({ party: { open: true, day: '${day}', from: '17:00', to: '23:00', until: '${until}', perGuest: 6, places: 0 }, partyGuests: [guest('Lea Keller', true, 2, '2027-01-25T11:20:00Z'), guest('Marco Rossi', true, 4, '2027-01-25T12:05:00Z'), guest('Sara Frei', false, 0, '2027-01-25T17:42:00Z'), guest('Jonas Graf', true, 1, '2027-01-26T07:15:00Z')] });
 const handle = createParty({ store, team: { allowed: () => true } });
 window.partyApi = (method, path, body) => handle(new Request('https://preview.invalid' + path, { method, ...(body && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) }));
