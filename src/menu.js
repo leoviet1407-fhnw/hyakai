@@ -7,7 +7,9 @@ export function menuHtml(menu, lang, edit, say = speak({}, lang)) {
   const en = lang === 'en', pick = (o, key) => (en && o[key + 'En']) || o[key];
   const blank = { name: say('dishName'), text: say('dishText') };
   const item = (i, p) => `<li${mark(p)}><b>${esc(pick(i, 'name'))}</b><i>${esc(say('chf', { preis: i.price || '–' }))}</i>${pick(i, 'text') ? `<span>${esc(pick(i, 'text'))}</span>` : ''}${i.info ? `<small>${esc(pick(i, 'info'))}</small>` : ''}</li>`;
-  return menu.map((s, n) => `<div><h2${mark(n)}>${esc(pick(s, 'title'))}</h2>${s.items.length ? '' : `<p${edit ? ' data-edit="words.menuSoon"' : ''}>${esc(say('menuSoon'))}</p>`}<ul>${(s.items.length ? s.items : [blank, blank, blank]).map((i, k) => item(i, `${n}.${s.items.length ? k : '+'}`)).join('')}</ul>${edit ? `<button type="button" class="ed-add"${mark(n + '.+')}>Gericht hinzufügen</button>` : ''}</div>`).join('') + (edit ? `<div><button type="button" class="ed-add"${mark('+')}>Abschnitt hinzufügen</button></div>` : '');
+  // Hidden dishes (off) are left out; a section with nothing else to show disappears too.
+  const shown = s => s.items.map((i, k) => [i, k]).filter(([i]) => !i.off);
+  return menu.map((s, n) => s.items.length && !shown(s).length ? '' : `<div><h2${mark(n)}>${esc(pick(s, 'title'))}</h2>${s.items.length ? '' : `<p${edit ? ' data-edit="words.menuSoon"' : ''}>${esc(say('menuSoon'))}</p>`}<ul>${(s.items.length ? shown(s) : [blank, blank, blank].map(i => [i, '+'])).map(([i, k]) => item(i, `${n}.${k}`)).join('')}</ul>${edit ? `<button type="button" class="ed-add"${mark(n + '.+')}>Gericht hinzufügen</button>` : ''}</div>`).join('') + (edit ? `<div><button type="button" class="ed-add"${mark('+')}>Abschnitt hinzufügen</button></div>` : '');
 }
 // Checks a menu sent by the team page. Returns the cleaned menu, or a text that says what is wrong.
 export function cleanMenu(menu) {
@@ -22,7 +24,7 @@ export function cleanMenu(menu) {
       const name = text(i?.name, 120); if (!name) return `In «${title}» fehlt bei einem Gericht der Name.`;
       const price = text(i.price, 12).replace(',', '.');
       if (price && !/^\d{1,4}(\.\d{1,2})?$/.test(price)) return `Bitte prüfen Sie den Preis von «${name}». Beispiel: 18.50`;
-      items.push({ name, nameEn: text(i.nameEn, 120), price: price ? Number(price).toFixed(2) : null, text: text(i.text, 300), textEn: text(i.textEn, 300), info: text(i.info, 200), infoEn: text(i.infoEn, 200) });
+      items.push({ name, nameEn: text(i.nameEn, 120), price: price ? Number(price).toFixed(2) : null, text: text(i.text, 300), textEn: text(i.textEn, 300), info: text(i.info, 200), infoEn: text(i.infoEn, 200), ...(i.off === true && { off: true }) });
     }
     out.push({ title, titleEn: text(s.titleEn, 80), items });
   }
@@ -38,7 +40,7 @@ const POTS = [ // [dish, lid] drawn on a 150 x 120 field; the lid closes at y = 
 ];
 export function buffetHtml(menu, lang, edit, say = speak({}, lang)) {
   const w = (k, vars) => esc(say(k, vars)), pick = (o, key) => (lang === 'en' && o[key + 'En']) || o[key] || '';
-  const real = menu.flatMap((s, n) => s.items.map((i, k) => ({ at: `${n}.${k}`, name: pick(i, 'name'), text: pick(i, 'text'), info: pick(i, 'info') })));
+  const real = menu.flatMap((s, n) => s.items.flatMap((i, k) => i.off ? [] : ({ at: `${n}.${k}`, name: pick(i, 'name'), text: pick(i, 'text'), info: pick(i, 'info') })));
   const all = real.length ? real : Array.from({ length: BLANK_DISHES }, (_, n) => ({ at: '0.+', name: say('dishBlank', { nummer: n + 1 }), text: say('dishSoon'), info: '' }));
   const pot = (d, n) => `<li${edit ? ` data-edit="buffet.${d.at}"` : ''}><button type="button" class="pot" aria-pressed="${!n}" data-text="${esc(d.text)}" data-info="${esc(d.info)}"><svg viewBox="0 0 150 120" aria-hidden="true"><path class="warm" d="M57 66q-9-12 0-23t0-23M75 66q-9-12 0-23t0-23M93 66q-9-12 0-23t0-23"/>${POTS[n % POTS.length][0]}<g class="lid">${POTS[n % POTS.length][1]}</g></svg><b>${esc(d.name)}</b></button></li>`;
   return `<ol class="dishes" aria-label="${w('dishes')}">${all.map(pot).join('')}</ol>

@@ -25,8 +25,10 @@ export function hoursHtml(h, floor, kind, lang, { today, from, contact, say = sp
   }
   const rows = [];
   WEEK.forEach((d, n) => { const t = times(week[d]), last = rows.at(-1); if (last?.t === t) last.to = n; else rows.push({ from: n, to: n, t }); });
-  const N = NAMES[lang === 'en' ? 'en' : 'de'], shut = h.closed.filter(d => d >= today).sort(), changed = other.filter(s => s.day >= today && !h.closed.includes(s.day));
-  return `<ul class="week" aria-label="${title}">${rows.map(r => `<li><span>${N[r.from]}${r.to > r.from ? ` ${w(r.to === r.from + 1 ? 'and' : 'to')} ${N[r.to]}` : ''}</span><span>${r.t}</span></li>`).join('')}</ul>${shut.length ? `<p>${w('closedOn', { daten: shut.map(d => niceDate(d, lang)).join(', ') })}</p>` : ''}${changed.map(s => `<p>${niceDate(s.day, lang)}: ${times(s[floor])}</p>`).join('')}`;
+  const N = NAMES[lang === 'en' ? 'en' : 'de'], shut = [], changed = other.filter(s => s.day >= today && !h.closed.includes(s.day));
+  // Closed days in a row, such as holidays, are written as one period.
+  for (const d of h.closed.filter(d => d >= today).sort()) { const l = shut.at(-1); if (l && Date.parse(d) - Date.parse(l[1]) === 864e5) l[1] = d; else shut.push([d, d]); }
+  return `<ul class="week" aria-label="${title}">${rows.map(r => `<li><span>${N[r.from]}${r.to > r.from ? ` ${w(r.to === r.from + 1 ? 'and' : 'to')} ${N[r.to]}` : ''}</span><span>${r.t}</span></li>`).join('')}</ul>${shut.length ? `<p>${w('closedOn', { daten: shut.map(([a, b]) => niceDate(a, lang) + (b > a ? ` ${say('to')} ${niceDate(b, lang)}` : '')).join(', ') })}</p>` : ''}${changed.map(s => `<p>${niceDate(s.day, lang)}: ${times(s[floor])}</p>`).join('')}`;
 }
 // Hours for search engines: the time in which at least one floor is open.
 export function openingSpec(h) {

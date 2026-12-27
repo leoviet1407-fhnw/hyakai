@@ -30,7 +30,10 @@ Environment variables, never files in this repository:
 - `src/booking-core.js` rules, `src/booking-app.js` API, `src/booking.js` guest booking pages. The database makes a double booking impossible (`server/schema.sql`).
 - `src/menu.js`, `src/hours.js`, `src/texts.js`, `src/rules.js`: draw and check what the team can edit.
 - `src/words.js`: every button, label, message and e-mail in German and English, with the values the site fills in (`{name}`). A new text goes here, never straight into a template: the tests fail when a guest page shows a text or picture that cannot be pressed in the editor.
-- `src/editor.js`: "Website bearbeiten". It draws the real pages in the browser (`kit.js`, made by the build from the same templates) with `data-edit` marks; `src/editor-frame.js` runs inside that page view and reports what was pressed.
+- `src/editor.js`: "Website bearbeiten". Start page, one screen per task, one form for everything. Three layers: what guests see, the draft, and the form being typed. Only checked changes reach the draft, so an unfinished entry never blocks the others. Beside it the real pages, drawn in the browser (`kit.js`, made by the build from the same templates) with `data-edit` marks; `src/editor-frame.js` runs inside that page view and reports what was pressed.
+- `src/changes.js`: the list "was wird was" before publishing. A new editable part needs its lines here.
+- `src/staff-nav.js`, `src/staff-nav.css`: the line at the top of every staff page.
+- `scripts/editor-preview.mjs`: the preview opened in the editor, with sample dishes.
 - Changes are saved as drafts, then published together. The last 50 publications are kept, so the team can go back.
 - `server/site.mjs`: the whole site as one function, used by `npm start` and by Vercel.
 - `scripts/`: how the drawings were recoloured and rendered.

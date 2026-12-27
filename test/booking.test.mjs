@@ -10,6 +10,7 @@ import { hoursHtml, partnersHtml, openingSpec, firstHours } from '../src/hours.j
 import { textHtml, photosHtml } from '../src/texts.js';
 import { firstContent, liveContent, openItems, PARTS } from '../src/content.js';
 import { cleanWords, speak } from '../src/words.js';
+import { changes } from '../src/changes.js';
 import { site } from '../src/templates.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -218,6 +219,26 @@ test('guests are told that bookings are only a test until the site opens', () =>
     for (const k of ['reservieren', 'gruppen']) { const html = s.full(k in s.auto ? k : s.pages.find(p => p[3].includes(k === 'gruppen' ? 'grp-form' : 'res-form'))[0]); assert.equal(html.includes(words), !release); assert.equal(html.includes(' data-test>'), !release); }
   }
 });
+
+test('hidden dishes stay in the menu and are not shown to guests', () => {
+  const dish = (name, off) => ({ name, price: '9', ...(off && { off }) }), og = PARTS.og([{ title: 'A', items: [dish('Sichtbar'), dish('Verborgen', true)] }, { title: 'Leerer Teil', items: [dish('Weg', true)] }]);
+  assert.equal(og[0].items[1].off, true); assert.ok(!('off' in og[0].items[0])); assert.ok(!('off' in PARTS.og([{ title: 'A', items: [dish('x', 'yes')] }])[0].items[0]));
+  const page = draw('de', false, liveContent(first, { og, buffet: og }, cfg)).map(x => x[1]).join(''); assert.match(page, /Sichtbar/); assert.ok(!/Verborgen|Weg<|Leerer Teil/.test(page));
+  const edit = draw('de', true, liveContent(first, { og: [{ title: 'A', items: [og[0].items[1], og[0].items[0]] }] }, cfg)).map(x => x[1]).join(''); assert.match(edit, /data-edit="og\.0\.1"><b>Sichtbar/, 'places keep their number');
+});
+test('changes are listed in plain words, and nothing is listed twice', () => {
+  const live = liveContent(first, { og: PARTS.og([{ title: 'A', items: [{ name: 'Eins', price: '18.5' }, { name: 'Zwei' }, { name: 'Drei' }] }]) }, cfg), of = fn => { const now = structuredClone(live); fn(now); return changes(live, now).map(c => [c.what, c.was, c.now]); };
+  assert.deepEqual(of(() => {}), []);
+  assert.deepEqual(of(d => { d.og[0].items[0].price = '19.50'; }), [['Eins: Preis', 'CHF 18.50', 'CHF 19.50']]);
+  assert.deepEqual(of(d => { d.og[0].items[1].off = true; }), [['Zwei: Sichtbar', 'sichtbar', 'ausgeblendet']]);
+  assert.deepEqual(of(d => { d.og[0].items[1].name = 'Neu'; d.og[0].items.push({ name: 'Vier' }); }), [['Zwei: Name', 'Zwei', 'Neu'], ['Gericht neu', null, 'Vier']]);
+  assert.deepEqual(of(d => { d.og[0].items.splice(0, 1); }), [['Gericht gelöscht', 'Eins', null]]); assert.deepEqual(of(d => { d.og[0].items.reverse(); }), [['Gericht: Reihenfolge', null, 'neu geordnet']]);
+  assert.deepEqual(of(d => { d.hours.closed.push('2027-07-19', '2027-07-20', '2027-07-21'); }).map(x => x[2]), ['ganz geschlossen']); assert.equal(of(d => { d.texts.phone = '052 000 00 00'; d.words.reserve = 'Tisch'; }).length, 2);
+  // Every part is covered: whatever differs, the team sees at least one line.
+  const some = { og: d => { d.og.push({ title: 'B', items: [] }); }, buffet: d => { d.buffet[0].titleEn = 'x'; }, events: d => { d.events[0].title = 'x'; }, partners: d => { d.partners.push({ name: 'x' }); }, rules: d => { d.rules.ogSeats = 3; }, photos: d => { d.photos.shareHero = { id: 'x', alt: 'x' }; }, legal: d => { d.legal.sections[0].text = 'x'; }, google: d => { d.google.home = { title: 'x' }; } };
+  for (const [k, fn] of Object.entries(some)) assert.ok(of(fn).length, k);
+});
+test('first content passes its own checks, so every form can be saved', () => { for (const k in PARTS) assert.notEqual(typeof PARTS[k](first[k]), 'string', k); });
 
 test('words: checks and fallbacks', () => {
   assert.deepEqual(cleanWords(first.words), {}, 'only changes are kept'); assert.deepEqual(cleanWords({ reserve: ' Tisch  ', cancel: '', nope: 'x' }), { reserve: 'Tisch' });

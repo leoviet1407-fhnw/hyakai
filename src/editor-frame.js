@@ -21,8 +21,9 @@
   }
   addEventListener('message', e => {
     if (e.source !== parent || e.data?.hyakai !== 'editor') return;
-    const { html, select, show } = e.data;
-    if (html !== undefined) { const next = document.createElement('body'); next.innerHTML = html; next.className = document.body.className; morph(document.body, next); }
+    const { html, look, top, select, show } = e.data;
+    if (html !== undefined) { const next = document.createElement('body'); next.innerHTML = html; next.className = look ?? document.body.className; morph(document.body, next); }
+    if (top) scrollTo({ top: 0, behavior: 'instant' });
     if (select !== undefined) chosen = select;
     dress();
     if (show && chosen) at(chosen)?.scrollIntoView({ block: 'center' });

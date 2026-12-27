@@ -160,8 +160,9 @@ export function createApp({ base, first, store, mail, mails = true, team, siteUr
     },
   };
   async function draft() {
-    const all = await store.contents(), d = liveContent(first, pick(all, true), base);
-    return { inhalt: Object.fromEntries(Object.keys(PARTS).map(k => [k, d[k]])), eigen: Object.keys(pick(all, true)), stand: Object.fromEntries(Object.keys(PARTS).filter(k => all['draft:' + k]).map(k => [k, all['draft:' + k].version])), versionen: (await store.versions()).map(v => ({ id: v.id, am: v.at, geaendert: v.changed })) };
+    const all = await store.contents(), parts = d => Object.fromEntries(Object.keys(PARTS).map(k => [k, d[k]]));
+    // live: what guests see now, so the editor can show what will change.
+    return { inhalt: parts(liveContent(first, pick(all, true), base)), live: parts(liveContent(first, pick(all), base)), eigen: Object.keys(pick(all, true)), stand: Object.fromEntries(Object.keys(PARTS).filter(k => all['draft:' + k]).map(k => [k, all['draft:' + k].version])), versionen: (await store.versions()).map(v => ({ id: v.id, am: v.at, geaendert: v.changed })) };
   }
 
   return async function handle(request, { ip = '' } = {}) {

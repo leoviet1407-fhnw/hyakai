@@ -3,6 +3,7 @@ import { zurichNow } from './booking-core.js';
 import { menuHtml, buffetHtml, eventsHtml, esc } from './menu.js';
 import { hoursHtml, partnersHtml, openingSpec } from './hours.js';
 import { TEXTS, textHtml, photosHtml } from './texts.js';
+import { staffNav } from './staff-nav.js';
 import { WORDS, GROUPS, speak, clientWords } from './words.js';
 
 // File names of the English pages; pages not listed keep their name.
@@ -95,7 +96,7 @@ const mails = samples('E-Mails an Gäste', [['mailSubject', 'mailText'], ['offSu
 const ticket = samples('Beispiel einer Reservation', `<div class="ticket"><h2>${w('isNew')}</h2><dl><dt>${w('name')}</dt><dd>Muster</dd><dt>${w('floor')}</dt><dd>${t('ogName')}, ${t('ogWhere')}</dd><dt>${w('date')}</dt><dd>1.2.2027</dd><dt>${w('formTime')}</dt><dd>${w('clock', { zeit: '18:30' })}</dd><dt>${w('ticketGuests')}</dt><dd>${w('persons', { anzahl: 2 })}</dd></dl>${wordList(['mailSent', 'saveLink', 'myReservation', 'person'])}<div class="actions"><span class="btn">${w('cancel')}</span></div><p>${w('cancelSure')}</p><div class="actions"><span class="btn">${w('cancelYes')}</span><span class="link">${w('cancelNo')}</span></div></div>${wordList(['isOn', 'isOff', 'openByLink'])}`);
 const reservation = `<section class="plain"><div class="in"><h1>${w('ticketTitle')}</h1><div id="res-view" class="ticket"></div>${ticket}${mails}</div></section>`;
 // Staff pages stay German. Both use the same login.
-const karte = `<div id="editor" data-team="${href('team')}"><h1 class="skip">Website bearbeiten</h1><p id="ed-login" hidden>Bitte <a href="${href('team')}">melden Sie sich zuerst an</a>.</p><p id="ed-wait" role="status">Der Editor wird geladen.</p></div>`;
+const karte = `<div id="editor" data-team="${href('team')}">${staffNav('karte', p => href(p), preview || edit ? ['team', 'karte'] : undefined)}<h1 class="skip">Website bearbeiten</h1><p id="ed-wait" role="status">Der Editor wird geladen.</p></div>`;
 
 const social = ['instagram', 'facebook'].map(k => texts[k] ? `<a href="${esc(texts[k])}"${mark('texts.' + k)} target="_blank" rel="noopener">${k === 'instagram' ? 'Instagram' : 'Facebook'}</a>` : extra(k)).filter(Boolean).join('<br>');
 const kontakt = `<section class="plain"><div class="in"><h1>${w('contactTitle')}</h1><p>${t('contactText')}</p>
@@ -163,7 +164,7 @@ for (const p of pages) p[1] = google(p[0], 'title') || p[1];
 const CLIENT = ['site', 'common', 'booking', 'buffet', 'groups'];
 // The words the scripts write themselves, such as the confirmation.
 const forScripts = `<script type="application/json" id="words">${JSON.stringify(clientWords(d.words, lang)).replace(/</g, '\\u003c')}</script>`;
-const full = k => { const [slug, title, cls, html] = pages.find(p => p[0] === k); return `${head(title, slug, slug === 'karte' || edit ? '<link rel="stylesheet" href="editor.css">' : '')}<body class="${cls}"${test ? ' data-test' : ''}>${shell(html, slug)}${!edit && ['reservieren', 'reservation', 'gruppen', 'team'].includes(slug) ? forScripts : ''}${scripts(edit ? ['editor-frame'] : slug === 'karte' ? ['common', 'kit', 'editor'] : CLIENT)}</body></html>`; };
+const full = k => { const [slug, title, cls, html] = pages.find(p => p[0] === k); return `${head(title, slug, slug === 'karte' ? '<link rel="stylesheet" href="staff-nav.css"><link rel="stylesheet" href="editor.css">' : edit ? '<link rel="stylesheet" href="editor.css">' : '')}<body class="${cls}"${test ? ' data-test' : ''}>${shell(html, slug)}${!edit && ['reservieren', 'reservation', 'gruppen', 'team'].includes(slug) ? forScripts : ''}${scripts(edit ? ['editor-frame'] : slug === 'karte' ? ['common', 'kit', 'editor'] : CLIENT)}</body></html>`; };
 // All pages in one, for the preview.
 const views = () => shell(pages.map(([k, title, cls, html], i) => `<div data-view="${k}" data-title="${esc(title)}" data-body="${cls}" class="${cls}" tabindex="-1" style="outline:0"${i ? ' hidden' : ''}>${html}</div>`).join('\n'), 'home') + forScripts;
 return { pages, head, shell, scripts, file, url, open, full, views, auto };

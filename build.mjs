@@ -19,13 +19,13 @@ const files = ['style.css', 'editor.css', 'site.js', 'common.js', 'booking.js', 
 for (const f of files) cpSync('src/' + f, `${out}/${f}`);
 
 // The kit lets the editor draw every page in the browser, with exactly the code the server uses.
-const KIT = ['booking-core.js', 'words.js', 'menu.js', 'hours.js', 'rules.js', 'texts.js', 'content.js', 'templates.mjs'];
-const kit = `const base = ${JSON.stringify({ c, b, logo })};\nwindow.hyakaiKit = { ...M['content'], ...M['templates'], ...M['texts'], ...M['rules'], ...M['words'], ...M['menu'], zurichNow: M['booking-core'].zurichNow, base };\n`;
+const KIT = ['booking-core.js', 'words.js', 'menu.js', 'hours.js', 'rules.js', 'texts.js', 'content.js', 'changes.js', 'staff-nav.js', 'templates.mjs'];
+const kit = `const base = ${JSON.stringify({ c, b, logo })};\nwindow.hyakaiKit = { ...M['content'], ...M['templates'], ...M['texts'], ...M['rules'], ...M['words'], ...M['menu'], ...M['hours'], ...M['changes'], zurichNow: M['booking-core'].zurichNow, base };\n`;
 const build = lang => site({ c, d: liveContent(first, {}, b), lang, preview, siteUrl, logo });
 if (preview) {
   // The real booking code, running in the browser with sample tables instead of the database.
   writeFileSync(`${out}/preview-api.js`, bundle([...KIT, 'booking-help.js', 'desk.js', 'booking-app.js', 'store-memory.js'], kit + readFileSync('src/preview-api.js', 'utf8')));
-  const search = '<meta name="claude:search" content="Preview of the Hyakai restaurant website in German and English. A building at dusk is the homepage; pressing a floor opens its menu page. Includes a booking form, contact, legal and staff pages with a page editor. Black, red, warm white and amber gold colours."><link rel="stylesheet" href="editor.css">';
+  const search = '<meta name="claude:search" content="Preview of the Hyakai restaurant website in German and English. A building at dusk is the homepage; pressing a floor opens its menu page. Includes a booking form, contact, legal and staff pages with a page editor. Black, red, warm white and amber gold colours."><link rel="stylesheet" href="staff-nav.css"><link rel="stylesheet" href="editor.css">';
   const de = build('de'), en = build('en');
   // English waits in a template and takes the place of the German page when it is chosen.
   const swap = "<script>{let l;try{l=sessionStorage.getItem('lang')}catch{}if(l==='en'){const t=document.getElementById('en');document.documentElement.lang='en';document.getElementById('de').replaceChildren(t.content)}}</script>";
