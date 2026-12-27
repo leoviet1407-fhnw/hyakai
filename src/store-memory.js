@@ -42,11 +42,15 @@ export function memoryStore({ list = [], save = () => {}, saved = {}, keepMenus 
     async party() { return party; },
     async saveParty(p) { party = p; },
     async partyList() { return structuredClone(partyGuests).sort((a, b) => b.at.localeCompare(a.at) || a.email.localeCompare(b.email)); },
-    async partyAnswer(r, places) {
-      const others = partyGuests.filter(x => x.email !== r.email), left = places - others.reduce((n, x) => n + (x.coming ? x.guests : 0), 0);
-      if (places && r.coming && r.guests > left) return Math.max(0, left);
-      partyGuests = [...others, { ...r, at: new Date().toISOString() }]; return true;
+    async partyAnswer(r, places, slotPlaces = 0) {
+      const others = partyGuests.filter(x => x.email !== r.email), sum = a => a.reduce((n, x) => n + (x.coming ? x.guests : 0), 0);
+      for (const [max, taken, slot] of [[places, sum(others), false], [slotPlaces, sum(others.filter(x => x.slot === r.slot)), true]]) if (max && r.coming && r.guests > max - taken) return { left: Math.max(0, max - taken), slot };
+      partyGuests = [...others, { ...r, came: false, token: partyGuests.find(x => x.email === r.email)?.token ?? crypto.randomUUID(), at: new Date().toISOString() }];
     },
+    async partyByToken(token) { return structuredClone(partyGuests.find(x => x.token === token)); },
+    async partyCancel(token) { partyGuests = partyGuests.map(x => x.token === token && x.coming ? { ...x, coming: false, guests: 0, slot: '', diet: '', at: new Date().toISOString() } : x); },
+    async partyCame(email, came) { partyGuests = partyGuests.map(x => x.email === email ? { ...x, came } : x); },
+    async partySweep(day, limit) { partyGuests = partyGuests.map(x => x.diet && (x.day > day ? x.day : day) < limit ? { ...x, diet: '' } : x); },
     async partyRemove(email) { partyGuests = partyGuests.filter(x => x.email !== email); },
     async hit(k, seconds) { const now = Date.now(), a = (hits.get(k) ?? []).filter(t => t > now - seconds * 1000); a.push(now); hits.set(k, a); return a.length; },
   };

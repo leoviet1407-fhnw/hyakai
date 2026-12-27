@@ -89,19 +89,23 @@ export async function postgresStore(url, onPool) {
     // The opening party: its settings, and the answers of the guests.
     async party() { const r = (await query("select value from settings where key = 'party'")).rows[0]; return r && JSON.parse(r.value); },
     async saveParty(p) { await query("insert into settings (key, value) values ('party', $1) on conflict (key) do update set value = $1", [JSON.stringify(p)]); },
-    async partyList() { return (await query('select email, name, coming, guests, day, start_time as start, lang, at from party_guests order by at desc, email')).rows.map(r => ({ ...r, at: r.at.toISOString() })); },
-    // Returns true, or how many places are left when there are too few. The lock keeps two guests from taking the same last place.
-    async partyAnswer(r, places) {
+    async partyList() { return (await query('select email, name, coming, guests, day, start_time as start, lang, slot, diet, came, token, at from party_guests order by at desc, email')).rows.map(r => ({ ...r, at: r.at.toISOString() })); },
+    // Returns nothing when saved, or how many places are left (in the arrival time, if that is what is full). The lock keeps two guests from taking the same last place.
+    async partyAnswer(r, places, slotPlaces = 0) {
       return transaction(async c => {
         await c.query('select pg_advisory_xact_lock(20270203)');
-        if (places && r.coming) {
-          const left = places - (await c.query('select coalesce(sum(guests), 0)::int n from party_guests where coming and email <> $1', [r.email])).rows[0].n;
-          if (r.guests > left) return Math.max(0, left);
+        if ((places || slotPlaces) && r.coming) {
+          const { n, s } = (await c.query('select coalesce(sum(guests), 0)::int n, coalesce(sum(guests) filter (where slot = $2), 0)::int s from party_guests where coming and email <> $1', [r.email, r.slot])).rows[0];
+          for (const [max, taken, slot] of [[places, n, false], [slotPlaces, s, true]]) if (max && r.guests > max - taken) return { left: Math.max(0, max - taken), slot };
         }
-        await c.query('insert into party_guests (email, name, coming, guests, day, lang, start_time) values ($1,$2,$3,$4,$5,$6,$7) on conflict (email) do update set name = $2, coming = $3, guests = $4, day = $5, lang = $6, start_time = $7, at = now()', [r.email, r.name, r.coming, r.guests, r.day, r.lang, r.start]);
-        return true;
+        await c.query('insert into party_guests (email, name, coming, guests, day, lang, start_time, slot, diet) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict (email) do update set name = $2, coming = $3, guests = $4, day = $5, lang = $6, start_time = $7, slot = $8, diet = $9, came = false, at = now()', [r.email, r.name, r.coming, r.guests, r.day, r.lang, r.start, r.slot, r.diet]);
       });
     },
+    async partyByToken(token) { return (await query('select email, name, coming, guests, day, start_time as start, slot, diet, token from party_guests where token = $1', [token])).rows[0]; },
+    async partyCancel(token) { await query("update party_guests set coming = false, guests = 0, slot = '', diet = '', at = now() where token = $1 and coming", [token]); },
+    async partyCame(email, came) { await query('update party_guests set came = $2 where email = $1', [email, came]); },
+    // Deletes what guests wrote about food once their party day (or a later new one) is before the limit.
+    async partySweep(day, limit) { await query("update party_guests set diet = '' where diet <> '' and day < $2 and $1 < $2", [day, limit]); },
     async partyRemove(email) { await query('delete from party_guests where email = $1', [email]); },
     async hit(key, seconds) {
       await query("delete from attempts where at < now() - interval '1 day'");

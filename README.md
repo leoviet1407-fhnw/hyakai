@@ -39,9 +39,11 @@ Environment variables, never files in this repository:
 `team.html` (reservations, group requests) and `karte.html` ("Website bearbeiten": all texts, menus, buffet, events, photos, opening hours, tables and booking rules, partners, company details, privacy page and Google texts). Guests don't see a link to them.
 
 ## Invitation to the opening party
-- `einladung.html`: guests confirm yes or no and say how many are coming. `gaeste.html`: the team's guest list, with the total, a download and the settings (date, time, last day to answer, places). It uses the login of `team.html`.
+- `einladung.html`: guests confirm yes or no and say how many are coming. `gaeste.html`: the team's guest list, with the total, a download and the settings (date, time, last day to answer, places). It uses the login of `team.html`. After a yes, guests can save the party in their calendar (`/api/party/kalender.ics`).
 - It stays closed until the team sets a date and a start time and ticks "Gäste können antworten" in `gaeste.html`.
 - Links in the e-mail: `einladung.html#ja&name=Anna%20Muster&email=anna%40example.ch` and the same with `#nein`. Encode name and e-mail with `encodeURIComponent`; leave out what is unknown, the page then asks for it. The part after # never reaches the server until the guest confirms, so opening a link saves nothing.
+- Arrival times are optional and set in `gaeste.html`, each with its own places. Food notes (health data, saved only with a tick) are deleted two days after the party: the daily cron job in `vercel.json` opens `/api/party`, which does it.
+- "Datei für E-Mails" downloads `party-guests.csv` (email, name, persons, slot, cancel, came) for the reminder and the thank-you. `cancel` is the guest's personal link, `einladung.html#antwort=TOKEN`: it shows the answer, and a button there cancels. Keep this file private.
 - One answer per e-mail address; the newest counts. Texts are in `src/party-guest.js`, rules in `src/party.js`. `node scripts/party-preview.mjs` makes a preview in one file.
 
 ## Design rules

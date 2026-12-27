@@ -11,6 +11,12 @@
       "includeFiles": "{content/*.json,src/logo.svg,server/schema.sql}"
     }
   },
+  "crons": [
+    {
+      "path": "/api/party",
+      "schedule": "0 3 * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/(.*)",
