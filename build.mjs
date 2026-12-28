@@ -20,7 +20,7 @@ for (const f of files) cpSync('src/' + f, `${out}/${f}`);
 
 // The kit lets the editor draw every page in the browser, with exactly the code the server uses.
 const KIT = ['booking-core.js', 'words.js', 'menu.js', 'events.js', 'hours.js', 'rules.js', 'texts.js', 'content.js', 'changes.js', 'staff-nav.js', 'templates.mjs'];
-const kit = `const base = ${JSON.stringify({ c, b, logo })};\nwindow.hyakaiKit = { ...M['content'], ...M['templates'], ...M['texts'], ...M['rules'], ...M['words'], ...M['menu'], ...M['hours'], ...M['changes'], zurichNow: M['booking-core'].zurichNow, base };\n`;
+const kit = `const base = ${JSON.stringify({ c, b, logo })};\nwindow.hyakaiKit = { ...M['content'], ...M['templates'], ...M['texts'], ...M['rules'], ...M['words'], ...M['menu'], ...M['events'], ...M['hours'], ...M['changes'], zurichNow: M['booking-core'].zurichNow, base };\n`;
 const build = lang => site({ c, d: liveContent(first, {}, b), lang, preview, siteUrl, logo });
 if (preview) {
   // The real booking code, running in the browser with sample tables instead of the database.

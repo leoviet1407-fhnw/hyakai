@@ -5,9 +5,9 @@
   const box = document.getElementById('editor'), kit = window.hyakaiKit;
   const { api, preview } = window.hyakai, { base, PARTS, TEXTS, WORDS, COMPANY, RULES, same, changes, spansText, dayText, known } = kit;
   const el = (tag, props, ...kids) => { const { data: set, ...p } = props ?? {}, n = window.hyakai.el(tag, p, ...kids.flat(9).filter(k => k != null && k !== false)); if (set) Object.assign(n.dataset, set); return n; };
-  const PAGES = [['home', 'Startseite'], ['thai-viet', 'og'], ['tapas-streetfood', 'eg'], ['mittagsbuffet', 'Mittagsbuffet'], ['gruppen', 'Gruppen'], ['reservieren', 'Reservieren'], ['kontakt', 'Kontakt'], ['impressum', 'Impressum'], ['datenschutz', 'Datenschutz'], ['reservation', 'Bestätigung und E-Mails'], ['404', 'Seite nicht gefunden']];
+  const PAGES = [['home', 'Startseite'], ['thai-viet', 'og'], ['tapas-streetfood', 'eg'], ['mittagsbuffet', 'Mittagsbuffet'], ['events', 'Events'], ['gruppen', 'Gruppen'], ['reservieren', 'Reservieren'], ['kontakt', 'Kontakt'], ['impressum', 'Impressum'], ['datenschutz', 'Datenschutz'], ['reservation', 'Bestätigung und E-Mails'], ['404', 'Seite nicht gefunden']];
   const NAMES = { og: 'Karte oben', eg: 'Karte unten', buffet: 'Buffet', events: 'Events', hours: 'Öffnungszeiten', rules: 'Einstellungen für Reservationen', partners: 'Partner', texts: 'Texte und Kontakt', words: 'Knöpfe und Beschriftungen', photos: 'Fotos', legal: 'Firma und Datenschutz', google: 'Google-Texte' };
-  const PAGE_OF = { og: 'thai-viet', eg: 'tapas-streetfood', buffet: 'mittagsbuffet', events: 'home', partners: 'home', hours: 'kontakt', rules: 'reservieren' };
+  const PAGE_OF = { og: 'thai-viet', eg: 'tapas-streetfood', buffet: 'mittagsbuffet', events: 'events', partners: 'home', hours: 'kontakt', rules: 'reservieren' };
   const WEEK = [['mo', 'Montag'], ['di', 'Dienstag'], ['mi', 'Mittwoch'], ['do', 'Donnerstag'], ['fr', 'Freitag'], ['sa', 'Samstag'], ['so', 'Sonntag']], FLOORS = ['og', 'eg'];
   const first = kit.firstContent(base.c, base.b), photo = id => window.hyakaiPhoto ? window.hyakaiPhoto(id) : '/api/foto?id=' + id;
   const clone = v => structuredClone(v), count = (n, one, many) => `${n} ${n === 1 ? one : many}`, oneLine = v => String(v ?? '').replace(/\s*\n+\s*/g, ' ');
@@ -15,7 +15,7 @@
   const p = (text, className = '') => el('p', { textContent: text, className }), h2 = text => el('h2', { textContent: text });
   let data, live, stand = {}, own = [], versions = [], undo = [], dirty = new Set(), saving = null, trouble = '';
   let route = [], form = null, sorting = false, ui, page = 'home', lang = 'de', device = 'phone', chosen = '', ready = false;
-  const floorName = k => k === 'buffet' ? 'Mittagsbuffet' : data.texts[k + 'Name'], pageName = id => { const t = PAGES.find(x => x[0] === id)[1]; return FLOORS.includes(t) ? floorName(t) : t; };
+  const floorName = k => k === 'buffet' ? 'Mittagsbuffet' : data.texts[k + 'Name'], pageName = id => { if (id.startsWith('event-')) return 'Event: ' + (nowEvents().find(e => 'event-' + kit.eventId(e) === id)?.title ?? ''); const t = PAGES.find(x => x[0] === id)[1]; return FLOORS.includes(t) ? floorName(t) : t; };
 
   // ---- the draft
   function take(d) { data = d.inhalt; live = d.live; own = d.eigen; stand = d.stand; versions = d.versionen; dirty.clear(); trouble = ''; }
@@ -51,8 +51,15 @@
   const seen = () => ui.view.offsetWidth > 0;
   // The frame is loaded only once and then redrawn: loading it again would add a step to the browser's history.
   let begun = false, shown = '';
-  function load() { ui.page.value = page; if (ready) draw(); else if (!begun && seen()) { begun = true; shown = page + lang; ui.frame.srcdoc = site(trial()).full(page); } }
-  function trial() { if (!form) return; const d = clone(form.base); form.apply(d, form.v); return { [form.part]: d }; }
+  // Every event has a page of its own. It joins the list of pages while it is shown, and is left when the event is gone.
+  const nowEvents = () => trial()?.events ?? data.events;
+  const gone = () => page.startsWith('event-') && !nowEvents().some(e => 'event-' + kit.eventId(e) === page);
+  function load() {
+    if (gone()) page = 'events';
+    ui.page.querySelector('.one')?.remove(); if (page.startsWith('event-')) ui.page.append(el('option', { className: 'one', value: page, textContent: pageName(page) }));
+    ui.page.value = page; if (ready) draw(); else if (!begun && seen()) { begun = true; shown = page + lang; ui.frame.srcdoc = site(trial()).full(page); }
+  }
+  function trial() { if (!form) return; const d = clone(form.base); form.apply(d, form.v); return { [form.part]: form.part === 'events' ? d.map((e, n) => e.date ? e : { ...e, date: form.base[n]?.date }).filter(e => e.date) : d }; }
   let waiting;
   function redraw() { // at most once per frame, however fast someone types
     if (waiting) return; waiting = requestAnimationFrame(() => {
@@ -60,12 +67,12 @@
     });
   }
   function draw() {
-    if (!ready || !seen()) return; const body = new DOMParser().parseFromString(site(trial()).full(page), 'text/html').body, fresh = shown !== page + lang; shown = page + lang;
+    if (!ready || !seen()) return; if (gone()) return load(); const body = new DOMParser().parseFromString(site(trial()).full(page), 'text/html').body, fresh = shown !== page + lang; shown = page + lang;
     body.querySelectorAll('script').forEach(s => s.remove()); send({ html: body.innerHTML, look: body.className, top: fresh, select: chosen, show: fresh && !!chosen });
   }
   // Someone who pressed something in the page view stays on that page, and it does not move. Otherwise the page is left only when it does not show the place.
   let pressed = false; const shows = path => { const m = marksOn(page); return m.main.includes(path) || m.frame.includes(path); };
-  function look(to, path = '') { chosen = path; if (pressed) return ready ? send({ select: chosen }) : load(); if (path && to !== page && shows(path)) to = page; if (to && to !== page) { page = to; load(); } else if (ready) send({ select: chosen, show: true }); else load(); }
+  function look(to, path = '', leave) { if (gone()) { page = 'events'; load(); } chosen = path; if (pressed) return ready ? send({ select: chosen }) : load(); if (!leave && path && to !== page && shows(path)) to = page; if (to && to !== page) { page = to; load(); } else if (ready) send({ select: chosen, show: true }); else load(); }
   function fit() {
     const { clientWidth: w, clientHeight: h } = ui.view; if (!w) return; const wide = device === 'wide' ? Math.max(1280, w) : Math.min(390, w), k = Math.min(1, w / wide);
     Object.assign(ui.frame.style, { width: wide + 'px', height: h / k + 'px', transform: `scale(${k}) translateX(-50%)` }); load();
@@ -129,7 +136,7 @@
     function check(f) {
       if (f.req && !String(v[f.k] ?? '').trim()) return f.type === 'date' ? 'Bitte wählen Sie ein Datum.' : 'Bitte füllen Sie dieses Feld aus.';
       const own = f.test?.(v); if (own) return own;
-      const d = clone(base), one = { ...clone(source) }; for (const x of all) if (x.req && !one[x.k]) one[x.k] = v[x.k] || (x.type === 'date' ? '2027-02-01' : 'x'); one[f.k] = v[f.k];
+      const d = clone(base), one = { ...clone(source) }; for (const x of all) if (x.req && !one[x.k]) one[x.k] = v[x.k] || (x.type === 'date' ? '2027-02-01' : 'x'); for (const k of [f.k, ...f.with ?? []]) one[k] = v[k]; if (f.without) one[f.without] = '';
       apply(d, one); const r = PARTS[part](d); return typeof r === 'string' ? r : '';
     }
     // Saves everything that is right. Returns what is not, or ''. The whole form is one step for "Rückgängig".
@@ -153,7 +160,8 @@
     // Pressed on the page: finds the field with this text and puts the cursor there. Returns true when the page shows exactly this field, so it can be typed there.
     function aim(text) {
       const flat = x => oneLine(x).replace(/\s+/g, ' ').trim(), t = flat(text), has = all.filter(f => shown[f.k] && !f.options), side = has.filter(f => lang === 'en' && f.en ? f.foreign : !f.foreign), exact = t && side.find(f => ['price', 'number', 'date', 'time'].includes(f.type) ? false : flat(v[f.k]) === t);
-      const f = exact || side.find(f => t && flat(v[f.k]) && (t.includes(flat(v[f.k])) || flat(v[f.k]).includes(t))) || side.find(f => !flat(v[f.k])) || side[0]; aimed = exact || null; if (!f) return false;
+      const pic = !t && ui.main.querySelector('.ed-form .ed-pick'); if (pic) { aimed = null; pic.scrollIntoView({ block: 'center' }); pic.querySelector('input').focus({ preventScroll: true }); return false; }
+      const f = exact || side.find(f => t && f.is?.(t)) || side.find(f => t && flat(v[f.k]) && (t.includes(flat(v[f.k])) || flat(v[f.k]).includes(t))) || side.find(f => !flat(v[f.k])) || side[0]; aimed = exact || null; if (!f) return false;
       const n = shown[f.k].input; n.closest('details')?.setAttribute('open', ''); n.scrollIntoView({ block: 'nearest' }); if (!exact) n.focus({ preventScroll: true }); return !!exact;
     }
     function type(text) {
@@ -166,7 +174,7 @@
       if (f.type === 'price') n.inputMode = 'decimal'; else if (f.type === 'number') Object.assign(n, { min: f.min, max: f.max, step: f.step, inputMode: 'numeric' }); else if (f.max && !f.options) n.maxLength = f.max;
       n.value = v[f.k] ?? ''; if (f.empty && !f.options) n.placeholder = f.empty; n.name = f.k; n.autocomplete = 'off';
       const note = el('small', { className: 'ed-wrong', role: 'alert', hidden: true }); shown[f.k] = { input: n, note };
-      n.oninput = () => { v[f.k] = f.type === 'number' && n.value !== '' ? Number(n.value) : n.value; if (!note.hidden) wrong(f.k, check(f)); f.watch?.(n.value); changed(); };
+      n.oninput = () => { v[f.k] = f.type === 'number' && n.value !== '' ? Number(n.value) : n.value; for (const x of all) if (x === f || x.with?.includes(f.k)) if (shown[x.k] && !shown[x.k].note.hidden) wrong(x.k, check(x)); f.watch?.(n.value); changed(); };
       n.onchange = () => { if (n.value !== '' || (touched && !fresh)) wrong(f.k, check(f)); if (!fresh) keepIt(); };
       return el('label', { className: 'ed-f' + (f.half ? ' half' : '') }, el('span', {}, f.label, !f.req && f.free && el('i', { textContent: ' (freiwillig)' })), f.type === 'price' ? el('span', { className: 'ed-chf' }, 'CHF', n) : n, note, f.hint && el('small', { textContent: f.hint }));
     };
@@ -181,7 +189,8 @@
   function open(path) {
     const [a, b, c] = path.split('.');
     if (a in PAGE_OF && ['og', 'eg', 'buffet'].includes(a)) return b === undefined ? ['karten', a] : b === '+' ? ['karten', a, 'neu'] : c === undefined ? ['karten', a, b] : ['karten', a, b, c === '+' ? 'neu' : c];
-    if (a === 'events' || a === 'partners') return b === undefined || b === '' ? [a] : [a, b === '+' ? 'neu' : b];
+    if (a === 'events') { const e = nowEvents()[b]; return !b ? [a] : !e || (form?.fresh && form.part === a && +b >= form.base.length) ? [a, 'neu'] : [a, kit.eventId(e)]; }
+    if (a === 'partners') return b === undefined || b === '' ? [a] : [a, b === '+' ? 'neu' : b];
     if (a === 'hours') return b ? /^\d/.test(b) ? ['zeiten', 'tag', b] : ['zeiten', b] : ['zeiten'];
     if (a === 'rules') return ['regeln']; if (a === 'texts' || a === 'words') return ['text', a, b];
     if (a === 'photos') return c === '+' || c === undefined ? ['fotos'] : ['fotos', b, c];
@@ -298,12 +307,20 @@
       screen('Fotos', ['start'], FLOORS.map(f => card(`Fotos ${floorName(f)}`, p(`${ph[f].length} von 12 Fotos. Sie erscheinen über der Karte.`), ph[f].length ? el('ul', { className: 'ed-thumbs' }, ph[f].map((x, i) => thumb(x.alt, src(x), () => go('fotos', f, i)))) : null, ph[f].length < 12 ? pick('Fotos hochladen', true, ids => { const from = ph[f].length; toastWrong(commit('photos', d => { d[f].push(...ids.slice(0, 12 - from).map(id => ({ id, alt: `Foto aus dem Restaurant, ${floorName(f)}`, altEn: '' }))); }, count(Math.min(ids.length, 12 - from), 'Foto hinzugefügt.', 'Fotos hinzugefügt.'))); render(true); }) : null)),
         card('Grosse Bilder', el('ul', { className: 'ed-pics' }, Object.entries(BIG()).map(([b, [title, , was]]) => el('li', {}, el('button', { type: 'button', onclick: () => go('fotos', b, 'hero') }, el('img', { src: ph[b + 'Hero'] ? src(ph[b + 'Hero']) : was, alt: '', loading: 'lazy' }), el('span', { textContent: title })))))), rights);
     },
-    events([n]) {
-      const list = data.events, e = list[n], floors = [['', 'Beide Etagen'], ['og', floorName('og')], ['eg', floorName('eg')]];
-      if (n === undefined) { look('home', list.length ? 'events.0' : 'events.+'); const now = today(), one = (x, i) => row(x.title, [dayText(x.date), x.time && x.time + ' Uhr', x.floor && floorName(x.floor)].filter(Boolean).join(', '), () => go('events', i)), all = list.map((x, i) => [x, i]); const old = all.filter(([x]) => x.date < now); return screen('Events', ['start'], btn('Event hinzufügen', () => go('events', 'neu'), 'go wide'), rows(all.filter(([x]) => x.date >= now).map(x => one(...x))), old.length ? card('Vorbei, für Gäste nicht mehr sichtbar', rows(old.map(x => one(...x)))) : null, rows(row('Titel über den Events', data.texts.eventsTitle, () => go('text', 'texts', 'eventsTitle')))); }
-      if (!e && n !== 'neu') return go('events'); look('home', e ? `events.${n}` : '');
-      edit({ title: e ? e.title : 'Neuer Event', part: 'events', source: e ?? { title: '', titleEn: '', date: '', time: '', floor: '', text: '', textEn: '' }, back: ['events'], fresh: !e && 'Event hinzufügen', done: e ? 'Event geändert.' : 'Event hinzugefügt.', apply: (d, v) => { if (e) d[n] = v; else d.push(v); }, del: e && { text: 'Event löschen', act: d => d.splice(n, 1), done: 'Event gelöscht.' },
-        fields: [{ k: 'title', label: 'Name', max: 120, req: true, en: true }, { k: 'date', label: 'Datum', type: 'date', req: true, half: true }, { k: 'time', label: 'Beginn', type: 'time', free: true, half: true }, { k: 'floor', label: 'Wo', options: floors }, { k: 'text', label: 'Kurze Beschreibung', max: 400, long: 3, en: true, free: true }] });
+    events([id]) {
+      const list = data.events, n = list.findIndex(x => kit.eventId(x) === id), e = list[n], when = x => [dayText(x.date), x.time && x.time + (x.end ? ` bis ${x.end}` : '') + ' Uhr', x.floor && floorName(x.floor)].filter(Boolean).join(', ');
+      if (id === undefined) { look('events', list.length ? 'events.0' : 'events.+'); const now = today(), one = x => row(x.title, when(x), () => go('events', kit.eventId(x))), old = list.filter(x => x.date < now); return screen('Events', ['start'], btn('Event hinzufügen', () => go('events', 'neu'), 'go wide'), rows(list.filter(x => x.date >= now).map(one)), old.length ? card('Vorbei, für Gäste nicht mehr in der Liste', rows(old.map(one))) : null, rows(row('Titel über den Events', data.texts.eventsTitle, () => go('text', 'texts', 'eventsTitle')))); }
+      if (!e && id !== 'neu') return go('events'); if (!e) look('events'); else look(pressed || again ? 'events' : 'event-' + id, `events.${n}`, !pressed && !again);
+      const blank = { title: '', titleEn: '', date: '', time: '', end: '', floor: '', price: '', priceEn: '', text: '', textEn: '', photo: null, book: '' }; let picture = () => {};
+      // Its own photo, or the picture of the floor. The photo is described with the event's name.
+      const photoField = (v, changed) => {
+        const wrap = el('div', { className: 'ed-f ed-evpic' }), d = data.photos, room = () => v.floor ? d[v.floor + 'Hero'] ? photo(d[v.floor + 'Hero'].id) : `room-${v.floor}.webp` : 'facade.webp';
+        picture = () => wrap.replaceChildren(el('span', { textContent: 'Foto' }), el('img', { className: 'ed-big', src: v.photo ? photo(v.photo.id) : room(), alt: '' }), v.photo ? '' : el('small', { textContent: 'Ohne eigenes Foto sehen Gäste dieses Bild.' }), pick(v.photo ? 'Anderes Foto wählen' : 'Eigenes Foto wählen', false, ([x]) => { v.photo = { id: x }; changed(); picture(); }), v.photo ? btn('Foto entfernen', () => { v.photo = null; changed(); picture(); }, 'plain') : ''); picture(); return wrap;
+      };
+      edit({ title: e ? e.title : 'Neuer Event', part: 'events', source: e ? { ...blank, ...e, id } : blank, back: ['events'], fresh: !e && 'Event hinzufügen', done: e ? 'Event geändert.' : 'Event hinzugefügt.', del: e && { text: 'Event löschen', act: d => d.splice(d.findIndex(x => kit.eventId(x) === id), 1), done: 'Event gelöscht.' },
+        apply: (d, v) => { const x = { ...v, photo: v.photo && { id: v.photo.id, alt: v.title, altEn: v.titleEn } }; if (e) d[d.findIndex(y => kit.eventId(y) === id)] = x; else d.push(x); },
+        fields: [{ k: 'title', label: 'Name', max: 120, req: true, en: true }, { k: 'date', label: 'Datum', type: 'date', req: true, is: t => /\b20\d\d$/.test(t) }, { k: 'time', label: 'Beginn', type: 'time', free: true, half: true, without: 'end', is: t => /^\d{1,2}([.:]\d\d)?\b/.test(t) }, { k: 'end', label: 'Ende', type: 'time', free: true, half: true, with: ['time'] }, { k: 'floor', label: 'Wo', options: [['', 'Beide Etagen'], ['og', floorName('og')], ['eg', floorName('eg')]], watch: () => picture() },
+          { k: 'price', label: 'Preis', max: 60, en: true, free: true, hint: 'So, wie Gäste ihn lesen sollen.' }, { k: 'text', label: 'Beschreibung', max: 800, long: 5, en: true, free: true }, { k: 'photo', draw: photoField }, { k: 'book', draw: (v, changed) => toggle('Knopf zum Reservieren zeigen', v.book !== 'none', on => { v.book = on ? '' : 'none'; changed(); }) }] });
     },
     kontakt() {
       look('kontakt'); const f = k => ({ k, type: { phone: 'tel', email: 'email', instagram: 'url', facebook: 'url' }[k], label: TEXTS[k].name, max: TEXTS[k].max, req: TEXTS[k].need, hint: k === 'brand' ? TEXTS[k].hint : '', long: TEXTS[k].long ? 3 : 0, en: TEXTS[k].en, empty: { phone: '052 123 45 67', email: 'name@hyakai.ch', instagram: 'instagram.com/name', facebook: 'facebook.com/name' }[k], free: TEXTS[k].quiet }), keys = ['phone', 'email', 'instagram', 'facebook', 'street', 'city', 'place', 'brand', 'contactText'];
@@ -429,14 +446,16 @@
   }
   // Pressed in the page view: the right form opens. A text that stands there as it is can be typed over right on the page.
   async function press({ edit: path, text }) {
-    let to = open(device === 'phone' ? path.replace('photos.building.', 'photos.buildingPhone.') : path); if (path === 'hours' && FLOORS.includes(PAGES.find(x => x[0] === page)[1])) to = ['zeiten', PAGES.find(x => x[0] === page)[1]];
+    let to = open(device === 'phone' ? path.replace('photos.building.', 'photos.buildingPhone.') : path); if (path === 'hours' && FLOORS.includes(PAGES.find(x => x[0] === page)?.[1])) to = ['zeiten', PAGES.find(x => x[0] === page)?.[1]];
     const small = box.classList.contains('see'), again = form && same(route.map(String), to.map(String)); pressed = true;
     try { if (again) { chosen = path; send({ select: path }); } else if (!await go(...to)) return; } finally { pressed = false; }
     if (small) { fromView = true; full(false); }
     if (form?.aim(text ?? '') && !small) send({ type: true });
   }
   let borrowed = false; // the page view was switched for a picture of the building; it goes back afterwards
+  let again = false; // drawn once more on the same screen: the page view stays where it is
   function render(stay) {
+    again = !!stay;
     if (borrowed) { borrowed = false; device = 'phone'; ui.device.draw(); fit(); }
     form = null; const at = ui.main.scrollTop, [name, ...rest] = route.length ? route : ['start'], focus = stay && document.activeElement?.ariaLabel;
     const input = (SCREENS[name] ?? SCREENS.start)(rest); const home = name in HOME ? HOME[name] : name; ui.nav.querySelectorAll('button').forEach(b => { if (b.dataset.to === home) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
@@ -459,7 +478,7 @@
       if (m.ready) { ready = true; draw(); send({ select: chosen, show: !!chosen }); }
       else if (m.edit) press(m);
       else if (m.typed !== undefined) form?.type(m.typed); else if (m.typedEnd) form?.type(null);
-      else if (m.page && PAGES.some(x => x[0] === m.page.split('?')[0])) { chosen = ''; page = m.page.split('?')[0]; load(); } else if (m.lang) { lang = m.lang; ui.lang.draw(); load(); }
+      else if (m.page && (m.page.startsWith('event-') || PAGES.some(x => x[0] === m.page.split('?')[0]))) { chosen = ''; page = m.page.split('?')[0]; load(); } else if (m.lang) { lang = m.lang; ui.lang.draw(); load(); }
     });
     addEventListener('popstate', async e => {
       const to = e.state?.editor; if (!to || box.closest('[hidden]')) return; fromView &&= false;

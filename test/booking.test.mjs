@@ -268,3 +268,16 @@ test('content saved by the older editor still works', () => {
   assert.equal(d.texts.introTitle, 'Alt'); assert.equal(d.texts.ogName, 'Thai & Viet'); assert.equal(d.photos.ogHero, null);
   const { ogSeats, egSeats, ...old } = first.rules; assert.equal(liveContent(first, { rules: { ...old, og: [{ id: 'O1', seats: 2 }, { id: 'O2', seats: 6 }] } }, cfg).rules.ogSeats, 8, 'tables from before become seats');
 });
+
+test('the list of changes keeps events apart by their address', () => {
+  const now = liveContent(first, {}, cfg), live = structuredClone(now), e = (title, date, more) => ({ id: '', title, titleEn: '', date, time: '', end: '', floor: '', price: '', priceEn: '', text: '', textEn: '', photo: null, book: '', ...more });
+  const photo = n => ({ id: `${n}0000000-0000-4000-8000-000000000000`, alt: 'x', altEn: '' });
+  live.events = [e('Alt', '2027-02-10', { id: undefined }), e('Weg', '2027-02-20', { id: 'weg' }), e('Bild', '2027-02-21', { id: 'bild', photo: photo(1) })];
+  now.events = PARTS.events([{ ...live.events[0], id: 'alt-2027-02-10', title: 'Umbenannt', date: '2027-04-01' }, e('Neu', '2027-02-20', { price: 'CHF 45' }), { ...live.events[2], photo: photo(2) }]);
+  const list = changes(live, now).map(c => [c.what, c.was, c.now]);
+  assert.deepEqual(list.map(c => c[0]).sort(), ['Alt: Datum', 'Alt: Name', 'Bild: Foto', 'Event gelöscht', 'Event neu']);
+  assert.equal(list.find(c => c[0] === 'Event neu')[2], 'Neu, CHF 45');
+  assert.equal(list.find(c => c[0] === 'Bild: Foto')[2], 'ein anderes eigenes Foto');
+  now.events = PARTS.events([live.events[0], live.events[1], { ...live.events[2], title: 'Bild neu', photo: { ...photo(1), alt: 'Bild neu' } }]);
+  assert.deepEqual(changes(live, now).map(c => c.what), ['Bild: Name']);
+});
