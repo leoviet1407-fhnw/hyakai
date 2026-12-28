@@ -14,8 +14,8 @@
     "og": {
       "slug": "thai-viet", "about": "Thailändische und vietnamesische Küche im Restaurant Hyakai in den Archhöfen Winterthur.", "aboutEn": "Thai and Vietnamese cooking at the Hyakai restaurant, Archhöfe Winterthur.", "name": "Thai & Viet", "where": "Oben, 1. OG", "whereEn": "1st floor",
       "buffet": { "days": "Montag bis Freitag", "daysEn": "Monday to Friday", "hours": "11 bis 14 Uhr", "hoursEn": "11:00 to 14:00", "price": null, "reserve": null, "dishes": [ { "title": "Buffet", "items": [] } ] },
-      "alt": "Blick durch die Fenster im 1. Obergeschoss: rote Laternen über gedeckten Tischen, warmes Licht",
-      "altEn": "View through the first floor windows: red lanterns above set tables, warm light",
+      "alt": "Blick durch die Fenster im 1. Obergeschoss: ein rosa blühender Pfirsichbaum, geflochtene Lampen und dunkle Holztische in warmem Licht",
+      "altEn": "View through the first floor windows: a peach tree in pink blossom, woven lamps and dark wooden tables in warm light",
       "menu": [ { "title": "Thai", "items": [] }, { "title": "Viet", "items": [] } ]
     },
     "eg": {

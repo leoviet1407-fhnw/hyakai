@@ -1,7 +1,7 @@
 """Makes the web pictures from the approved realistic building pictures.
 Usage: python3 scripts/photo-art.py DIR   (needs Pillow and numpy)
 DIR holds the four 2560x1600 pictures, the side strips edge-left.png and edge-right.png (480 px of the
-1600x1000 picture on each side) and the sharp close-ups room-og.png and room-eg.png (crops as in ROOMS, src/site.js).
+1600x1000 picture on each side) and the sharp close-ups room-og.png (for the v2 pictures: room-og-v2.png, renamed) and room-eg.png (crops as in ROOMS, src/site.js).
 For phones: the four 1560x2880 pictures and phone-edge-left.png, phone-edge-right.png and the same with -lit (260 px of 780 on each side)."""
 import sys
 import numpy as np
@@ -28,14 +28,14 @@ def building(base, size, out, layer, quality):
         lit.save(f'public/{layer}-{floor}.webp', quality=quality, method=6)
 
 
-base = 'hyakai-real-desktop-v1'
+base = 'hyakai-real-desktop-v2'
 building(base, (2400, 1500), 'facade', 'floor', 80)
 for floor in ('og', 'eg'):
     load(f'room-{floor}.png').save(f'public/room-{floor}.webp', quality=82, method=6)
 for side in ('left', 'right'):
     load(f'edge-{side}.png').save(f'public/facade-{side}.webp', quality=76, method=6)
 
-phone = 'hyakai-real-phone-v1'
+phone = 'hyakai-real-phone-v2'
 building(phone, (1170, 2160), 'phone', 'phone', 78)
 for floor, name, (x, y, w, h) in (('og', '-only-1og-lit.jpg', (40, 300, 702, 346)), ('eg', '-only-eg-lit.jpg', (22, 862, 736, 490))):
     load(phone + name).crop((x * 2, y * 2, (x + w) * 2, (y + h) * 2)).save(f'public/room-{floor}-phone.webp', quality=80, method=6)
