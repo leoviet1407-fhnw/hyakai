@@ -96,7 +96,7 @@ const mails = samples('E-Mails an Gäste', [['mailSubject', 'mailText'], ['offSu
 const ticket = samples('Beispiel einer Reservation', `<div class="ticket"><h2>${w('isNew')}</h2><dl><dt>${w('name')}</dt><dd>Muster</dd><dt>${w('floor')}</dt><dd>${t('ogName')}, ${t('ogWhere')}</dd><dt>${w('date')}</dt><dd>1.2.2027</dd><dt>${w('formTime')}</dt><dd>${w('clock', { zeit: '18:30' })}</dd><dt>${w('ticketGuests')}</dt><dd>${w('persons', { anzahl: 2 })}</dd></dl>${wordList(['mailSent', 'saveLink', 'myReservation', 'person'])}<div class="actions"><span class="btn">${w('cancel')}</span></div><p>${w('cancelSure')}</p><div class="actions"><span class="btn">${w('cancelYes')}</span><span class="link">${w('cancelNo')}</span></div></div>${wordList(['isOn', 'isOff', 'openByLink'])}`);
 const reservation = `<section class="plain"><div class="in"><h1>${w('ticketTitle')}</h1><div id="res-view" class="ticket"></div>${ticket}${mails}</div></section>`;
 // Staff pages stay German. Both use the same login.
-const karte = `<div id="editor" data-team="${href('team')}">${staffNav('karte', p => href(p), preview || edit ? ['team', 'karte'] : undefined)}<h1 class="skip">Website bearbeiten</h1><p id="ed-wait" role="status">Der Editor wird geladen.</p></div>`;
+const karte = `<div id="editor" data-team="${href('team')}">${staffNav('karte', p => href(p), preview || edit ? ['team', 'karte'] : undefined, href('home'))}<h1 class="skip">Website bearbeiten</h1><p id="ed-wait" role="status">Der Editor wird geladen.</p></div>`;
 
 const social = ['instagram', 'facebook'].map(k => texts[k] ? `<a href="${esc(texts[k])}"${mark('texts.' + k)} target="_blank" rel="noopener">${k === 'instagram' ? 'Instagram' : 'Facebook'}</a>` : extra(k)).filter(Boolean).join('<br>');
 const kontakt = `<section class="plain"><div class="in"><h1>${w('contactTitle')}</h1><p>${t('contactText')}</p>
@@ -154,9 +154,11 @@ const head = (title, cur, extra = '') => `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${esc(google(cur, 'text') || (about[cur] ?? about.home))}">${seo(title, cur)}
 ${release && !['team', 'karte', 'reservation', '404'].includes(cur) ? '' : '<meta name="robots" content="noindex">'}<link rel="stylesheet" href="${up}style.css">${preview ? '' : fade(cur)}</head>`;
 const link = (s, n) => `<a href="${href(s)}">${n}</a>`;
+// The way back, at the same place on every page but the homepage. Without a page before it, it leads home (site.js, preview.js).
+const back = cur => cur === 'home' && !preview ? '' : `<a class="back" href="${href('home')}" data-back><i aria-hidden="true">←</i>${w('back')}</a>`;
 const shell = (body, cur) => cur === 'karte' && !preview ? body : `<a class="skip" href="#inhalt">${w('skip')}</a>${release || edit ? '' : `<p class="note" style="max-width:none">${T('Vorschau. Alles mit «folgt» ist noch nicht bestätigt.', 'Preview. “To follow” means not confirmed yet.')}</p>`}
 <header class="top"><div class="in"><a class="logo" href="${href('home')}" aria-label="${wa('logoLabel', { restaurant: texts.brand })}">${logo}</a><nav aria-label="${wa('mainMenu')}">${nav(cur)}</nav><a class="lang" href="${twin(cur)}" hreflang="${other}" lang="${other}" data-lang="${other}" aria-label="${wa('langLabel')}">${w('langButton')}</a><a class="btn" ${book()}>${w('reserve')}</a></div></header>
-<main id="inhalt">${body}</main>
+<main id="inhalt">${back(cur)}${body}</main>
 <footer><div class="in"><p>${t('brand')}, ${t('place')}, ${addr}</p>${link(og.slug, t('ogName'))}${link(eg.slug, t('egName'))}${link('mittagsbuffet', w('footBuffet'))}${link('gruppen', w('navGroups'))}${link('kontakt', w('navContact'))}${link('impressum', w('footLegal'))}${link('datenschutz', w('footPrivacy'))}${texts.instagram ? `<a href="${esc(texts.instagram)}"${mark('texts.instagram')} target="_blank" rel="noopener">Instagram</a>` : ''}${texts.facebook ? `<a href="${esc(texts.facebook)}"${mark('texts.facebook')} target="_blank" rel="noopener">Facebook</a>` : ''}${preview ? link('reservation', w('myReservation')) + (lang === 'en' ? '' : link('karte', 'Website bearbeiten')) : ''}</div></footer>`;
 const scripts = names => names.map(n => `<script src="${up}${n}.js"></script>`).join('');
 const auto = Object.fromEntries(pages.map(([k, title]) => [G[k] ?? k, { title, text: about[k] ?? '' }]));

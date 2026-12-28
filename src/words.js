@@ -3,7 +3,7 @@
 // {in braces}: filled in by the site · also: more of them that may be used · must: may not be removed · note: shown to the team · name: title in the editor · long: several lines · client: needed by the scripts in the browser
 export const GROUPS = {
   all: ['Überall auf der Website', 'home', {
-    reserve: ['Reservieren', 'Reserve'], navBuffet: ['Buffet', 'Buffet'], navGroups: ['Gruppen', 'Groups'], navContact: ['Kontakt', 'Contact'],
+    reserve: ['Reservieren', 'Reserve'], back: ['Zurück', 'Back', { page: 'kontakt' }], navBuffet: ['Buffet', 'Buffet'], navGroups: ['Gruppen', 'Groups'], navContact: ['Kontakt', 'Contact'],
     footBuffet: ['Mittagsbuffet', 'Lunch buffet'], footLegal: ['Impressum', 'Legal notice'], footPrivacy: ['Datenschutz', 'Privacy'], langButton: ['EN', 'DE', { note: 'Knopf, der zur anderen Sprache wechselt.' }],
     tbc: ['folgt', 'to follow', { note: 'Steht überall, wo eine Angabe noch fehlt.' }], map: ['Auf der Karte ansehen', 'View on the map'],
     skip: ['Zum Inhalt', 'Skip to content', { note: 'Nur für Gäste, die mit Tastatur oder Vorleseprogramm lesen.' }], mainMenu: ['Hauptmenü', 'Main menu', { note: 'Nur für Vorleseprogramme.' }],

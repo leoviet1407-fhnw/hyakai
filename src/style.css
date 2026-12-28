@@ -60,6 +60,12 @@ body{--head:72px;--title:288px;--room:min(clamp(230px,31vw,560px),max(180px,100s
 .seen .floor img,.seen .edge.lit{animation:none}
 .ghost{position:fixed;inset:0 0 auto;z-index:3;pointer-events:none}
 
+/* The way back: top left on every page but the homepage. On the floor pages it lies on the picture, so everything still fits the first screen. */
+main{position:relative}
+.back{position:absolute;z-index:2;top:16px;left:max(5vw,20px,(100% - 1240px)/2 + max(5vw,20px));display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 18px 0 14px;background:var(--black);color:var(--white);font-weight:600;font-size:16px;line-height:1;text-decoration:none}
+.back i{font-style:normal;font-size:20px;color:var(--amber)}.back:hover{background:#2b2625}.home .back,.editor-page .back{display:none}
+.back~.plain,.back~[data-view]>.plain:first-child{padding-top:clamp(84px,8vw,104px)}.back~.buffet,.back~[data-view]>.buffet:first-child{padding-top:88px}
+
 .intro{background:var(--white);color:var(--ink);padding-block:clamp(44px,6vw,88px)}
 .intro .in{display:grid;grid-template-columns:3fr 2fr;gap:32px 8%;align-items:end}
 .intro p{margin-top:18px;font-size:19px}

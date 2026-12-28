@@ -12,7 +12,11 @@
     if (id === 'home' || v === views[0]) window.hyakaiHome?.();
     try { sessionStorage.setItem('from', floor || ''); } catch { /* private mode */ }
   };
+  // "Zurück": the pages seen so far, because the preview is a single page for the browser.
+  const trail = [location.hash];
+  document.querySelector('[data-back]').addEventListener('click', e => { if (trail.length > 1) { e.preventDefault(); history.back(); } });
   addEventListener('hashchange', () => {
+    if (trail.at(-2) === location.hash) trail.pop(); else trail.push(location.hash);
     if (window.hyakaiStale && location.hash !== '#karte') { location.reload(); return; } // something was published: draw all pages again
     let lift; try { lift = sessionStorage.getItem('lift') || (['', '#home'].includes(location.hash) && sessionStorage.getItem('from')); sessionStorage.removeItem('lift'); } catch { /* private mode */ }
     if (lift && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(() => show(false, true)); else show();

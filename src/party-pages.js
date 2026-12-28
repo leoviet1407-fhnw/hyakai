@@ -2,7 +2,7 @@
 const head = (title, extra = '') => `<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><title>${title}</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#F8F5EB"><link rel="icon" href="icon.svg" type="image/svg+xml">${extra}<link rel="stylesheet" href="party.css"></head>`;
 
-export const guestView = `<main id="invite"><section class="words"><header><img class="logo" src="party-logo.svg" alt="Hyakai Dining &amp; Co." width="168" height="50"><button type="button" class="plainlink" id="p-lang" lang="en">English</button></header>
+export const guestView = `<main id="invite"><section class="words"><a class="back" id="p-home" href="./"><i aria-hidden="true">←</i><span data-t="home"></span></a><header><img class="logo" src="party-logo.svg" alt="Hyakai Dining &amp; Co." width="168" height="50"><button type="button" class="plainlink" id="p-lang" lang="en">English</button></header>
 <div class="letter"><p id="p-hello" class="hello"></p><p id="p-step" hidden><button type="button" class="plainlink"></button></p><h1 data-t="title"></h1><p data-t="thanks"></p><p data-t="invite"></p>
 <dl><div><dt data-t="day"></dt><dd id="p-day"></dd></div><div><dt data-t="time"></dt><dd id="p-time"></dd></div><div><dt data-t="place"></dt><dd>Hyakai, Archhöfe<br>Archplatz&nbsp;2, 8400&nbsp;Winterthur</dd></div></dl></div>
 <div id="p-mine" hidden><h2></h2><p></p><div class="row"><button type="button" class="btn" id="p-cancel" data-t="cancel"></button><button type="button" class="plainlink" id="p-edit" data-t="again"></button></div><p id="p-minemsg" role="alert"></p></div>
@@ -18,7 +18,7 @@ export const guestView = `<main id="invite"><section class="words"><header><img 
 <p id="p-shut" hidden data-t="shut"></p></section>
 <div class="wall" aria-hidden="true"><div class="arch"><img src="party.webp" alt=""><i></i></div></div></main>`;
 
-export const listView = `<main id="list"><header><img class="logo" src="party-logo.svg" alt="Hyakai Dining &amp; Co." width="168" height="50"><nav><a href="team.html">Reservationen</a><a href="karte.html">Website bearbeiten</a></nav></header>
+export const listView = `<main id="list"><a class="back" href="./"><i aria-hidden="true">←</i>Startseite</a><header><img class="logo" src="party-logo.svg" alt="Hyakai Dining &amp; Co." width="168" height="50"><nav><a href="team.html">Reservationen</a><a href="karte.html">Website bearbeiten</a></nav></header>
 <h1>Gästeliste Eröffnungsfeier</h1><p id="l-login" hidden>Bitte <a href="team.html">melden Sie sich zuerst an</a> und öffnen Sie diese Seite dann noch einmal.</p><p id="l-msg" role="alert"></p>
 <div id="l-app" hidden><section class="sum"><p><b id="l-total"></b><span>Personen kommen</span></p><p><b id="l-yes"></b><span>Zusagen</span></p><p><b id="l-no"></b><span>Absagen</span></p></section>
 <ul id="l-slots" hidden></ul><p id="l-old" class="hintbox" hidden></p>

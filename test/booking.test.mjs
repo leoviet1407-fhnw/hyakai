@@ -204,6 +204,9 @@ test('every text and picture guests see can be pressed in the editor', () => {
   for (const k of Object.keys(PARTS).filter(k => k !== 'google')) assert.ok([...marks].some(m => m.startsWith(k)), k);
   assert.ok(openItems(d).length > 5);
 });
+test('every page but the homepage has the way back, once', () => {
+  for (const lang of ['de', 'en']) for (const edit of [false, true]) for (const [k, html] of draw(lang, edit)) assert.equal(html.split('data-back').length - 1, k === 'home' ? 0 : 1, `${lang}/${k}`);
+});
 test('no word is left behind when the team changes all of them, also hidden ones', () => {
   const mine = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, '§' + (String(v).match(/\{\w+\}/g) ?? []).join('')])), d = liveContent(first, { words: mine(first.words), texts: mine(first.texts), hours: { og: { mo: [['11:00', '14:00']] }, eg: {}, closed: ['2027-12-24'] } }, cfg);
   for (const lang of ['de', 'en']) for (const [k, html] of draw(lang, false, d)) {

@@ -78,6 +78,12 @@
     if (!stage) store.set('from', cls.contains('og-page') ? 'og' : cls.contains('eg-page') ? 'eg' : '');
   }
 
+  // "Zurück" goes to the page the guest came from. After a shared link there is none on this site, so it follows its address.
+  if (!document.querySelector('[data-view]')) document.addEventListener('click', e => {
+    if (!e.target.closest('[data-back]') || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (history.length > 1 && document.referrer.startsWith(location.origin + '/')) { e.preventDefault(); history.back(); }
+  });
+
   // The lift: remember that it was used, so the two floors fade into each other (CSS view transition).
   document.addEventListener('click', e => { if (e.target.closest('[data-lift]') && !calm.matches) store.set('lift', '1'); });
 
