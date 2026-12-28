@@ -19,7 +19,7 @@ const files = ['style.css', 'editor.css', 'site.js', 'common.js', 'booking.js', 
 for (const f of files) cpSync('src/' + f, `${out}/${f}`);
 
 // The kit lets the editor draw every page in the browser, with exactly the code the server uses.
-const KIT = ['booking-core.js', 'words.js', 'menu.js', 'hours.js', 'rules.js', 'texts.js', 'content.js', 'changes.js', 'staff-nav.js', 'templates.mjs'];
+const KIT = ['booking-core.js', 'words.js', 'menu.js', 'events.js', 'hours.js', 'rules.js', 'texts.js', 'content.js', 'changes.js', 'staff-nav.js', 'templates.mjs'];
 const kit = `const base = ${JSON.stringify({ c, b, logo })};\nwindow.hyakaiKit = { ...M['content'], ...M['templates'], ...M['texts'], ...M['rules'], ...M['words'], ...M['menu'], ...M['hours'], ...M['changes'], zurichNow: M['booking-core'].zurichNow, base };\n`;
 const build = lang => site({ c, d: liveContent(first, {}, b), lang, preview, siteUrl, logo });
 if (preview) {
@@ -37,9 +37,5 @@ if (preview) {
     mkdirSync(dir, { recursive: true });
     for (const [k] of s.pages) writeFileSync(dir + s.file(k), s.full(k));
   }
-}
-if (!preview) {
-  const s = build('de'), list = s.pages.map(p => p[0]).filter(s.open);
-  if (siteUrl) writeFileSync(`${out}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${list.flatMap(k => ['de', 'en'].map(l => `<url><loc>${s.url(k, l)}</loc>${['de', 'en'].map(x => `<xhtml:link rel="alternate" hreflang="${x}" href="${s.url(k, x)}"/>`).join('')}</url>`)).join('\n')}\n</urlset>\n`);
 }
 console.log(`${out}/ fertig.`);

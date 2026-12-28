@@ -29,7 +29,11 @@ export const GROUPS = {
   hours: ['Öffnungszeiten', 'kontakt', {
     openingHours: ['Öffnungszeiten', 'Opening hours'], closed: ['geschlossen', 'closed'], to: ['bis', 'to'], and: ['und', 'and'], today: ['Heute: {zeiten}', 'Today: {zeiten}'], openFrom: ['Ab {datum} geöffnet', 'Open from {datum}'], closedOn: ['Geschlossen am {daten}', 'Closed on {daten}'], allHours: ['Alle Öffnungszeiten', 'All opening hours', { note: 'Erscheint, wenn die Maus auf der Zeit steht.' }],
   }],
-  lists: ['Events und Partner', 'home', { clock: ['{zeit} Uhr', '{zeit}', { client: true }], toWebsite: ['Zur Website', 'Visit website'] }],
+  events: ['Events', 'events', {
+    navEvents: ['Events', 'Events'], allEvents: ['Alle Events', 'All events'], noEvents: ['Zurzeit sind keine Events geplant.', 'No events are planned at the moment.'], eventOver: ['Dieser Event ist vorbei.', 'This event is over.'],
+    eventDate: ['Datum', 'Date'], eventTime: ['Zeit', 'Time'], eventPlace: ['Ort', 'Place'],
+  }],
+  lists: ['Uhrzeit und Partner', 'home', { clock: ['{zeit} Uhr', '{zeit}', { client: true }], toWebsite: ['Zur Website', 'Visit website'] }],
   contact: ['Kontakt und Rechtliches', 'kontakt', {
     contactTitle: ['Kontakt', 'Contact'], address: ['Adresse', 'Address'], phone: ['Telefon', 'Phone'], email: ['E-Mail', 'Email'], social: ['Social Media', 'Social media'],
     legalTitle: ['Impressum', 'Legal notice'], company: ['Firma', 'Company'], responsible: ['Verantwortlich', 'Responsible'], uid: ['UID', 'UID'], privacyTitle: ['Datenschutz', 'Privacy'],

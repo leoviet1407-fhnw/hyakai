@@ -89,6 +89,8 @@
 
   // "Reservieren" on a floor page arrives with that floor chosen.
   const choose = floor => { const r = document.getElementById('res-' + floor); if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); } };
-  choose(new URLSearchParams(location.search).get('etage'));
-  document.addEventListener('click', e => { const b = e.target.closest('[data-book]'); if (b) choose(b.dataset.book); });
+  // On an event, its date is filled in too. The form checks which days are possible.
+  const pickDay = day => { const f = document.querySelector('#res-form [name=datum]'); if (f && /^\d{4}-\d\d-\d\d$/.test(day ?? '')) { f.value = day; f.dispatchEvent(new Event('change', { bubbles: true })); } };
+  const asked = new URLSearchParams(location.search); choose(asked.get('etage')); pickDay(asked.get('datum'));
+  document.addEventListener('click', e => { const b = e.target.closest('[data-book]'); if (b) { choose(b.dataset.book); pickDay(b.dataset.date); } });
 }

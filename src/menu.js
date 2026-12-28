@@ -1,5 +1,4 @@
 // Turns a menu into HTML. Used by the build, by the server for menus saved by the team, and by the preview.
-import { isDay } from './booking-core.js';
 import { speak } from './words.js';
 export const esc = s => String(s).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 export function menuHtml(menu, lang, edit, say = speak({}, lang)) {
@@ -45,31 +44,4 @@ export function buffetHtml(menu, lang, edit, say = speak({}, lang)) {
   const pot = (d, n) => `<li${edit ? ` data-edit="buffet.${d.at}"` : ''}><button type="button" class="pot" aria-pressed="${!n}" data-text="${esc(d.text)}" data-info="${esc(d.info)}"><svg viewBox="0 0 150 120" aria-hidden="true"><path class="warm" d="M57 66q-9-12 0-23t0-23M75 66q-9-12 0-23t0-23M93 66q-9-12 0-23t0-23"/>${POTS[n % POTS.length][0]}<g class="lid">${POTS[n % POTS.length][1]}</g></svg><b>${esc(d.name)}</b></button></li>`;
   return `<ol class="dishes" aria-label="${w('dishes')}">${all.map(pot).join('')}</ol>
 <div class="served"><div class="in"><button type="button" data-dish="-1" aria-label="${w('dishBefore')}">←</button><div class="card" aria-live="polite"${edit ? ` data-edit="buffet.${all[0].at}"` : ''}><small${edit ? ' data-edit="words.dishCount"' : ''}>${w('dishCount', { nummer: '#', anzahl: all.length }).replace('#', '<span>1</span>')}</small><h3>${esc(all[0].name)}</h3><p>${esc(all[0].text)}</p><p class="info">${esc(all[0].info)}</p></div><button type="button" data-dish="1" aria-label="${w('dishNext')}">→</button></div>${edit ? '<div class="in"><button type="button" class="ed-add" data-edit="buffet.0.+">Gericht hinzufügen</button><button type="button" class="ed-add" data-edit="buffet">Alle Gerichte</button></div>' : ''}</div>`;
-}
-// Upcoming events, soonest first. Past days are left out; with nothing to show there is no section at all.
-// blanks: empty sample rows, only for the preview until the first real event is saved.
-export function eventsHtml(events, lang, today, { floors, blanks = 0, title, edit, say = speak({}, lang) }) {
-  const T = (de, english) => lang === 'en' ? english : de, pick = (o, key) => (lang === 'en' && o[key + 'En']) || o[key];
-  const part = (day, o) => new Intl.DateTimeFormat(T('de-CH', 'en-GB'), { timeZone: 'UTC', ...o }).format(new Date(day + 'T00:00:00Z'));
-  const clock = t => say('clock', { zeit: T(t.replace(/^0/, '').replace(':00', ''), t) });
-  const row = (when, title, facts, text, n = '+') => `<li${edit ? ` data-edit="events.${n}"` : ''}>${when}<div><h3>${title}</h3>${text ? `<p>${text}</p>` : ''}</div><p class="where">${facts.filter(Boolean).join('<br>')}</p></li>`;
-  const tbc = `<em class="tbc">${T('folgt', 'to follow')}</em>`;
-  const next = events.map((e, n) => ({ ...e, n })).filter(e => e.date >= today).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
-  const rows = next.map(e => row(`<time datetime="${esc(e.date)}"><b>${part(e.date, { day: 'numeric' }).replace(/\D/g, '')}</b>${part(e.date, { month: 'long', year: 'numeric' })}</time>`,
-    esc(pick(e, 'title')), [part(e.date, { weekday: 'long' }), e.time && clock(esc(e.time)), esc(floors[e.floor] ?? '')], esc(pick(e, 'text') || ''), e.n));
-  for (let n = 0; n < blanks; n++) rows.push(row(`<time><b>–</b>${T('Datum', 'Date')}: ${tbc}</time>`, T('Name des Events', 'Name of the event'), [`${T('Zeit und Etage', 'Time and floor')}: ${tbc}`], T('Kurze Beschreibung', 'Short description')));
-  return rows.length || edit ? `<section class="events"><div class="in"><h2>${title ?? T('Nächste Events', 'Upcoming events')}</h2><ul>${rows.join('')}</ul>${edit ? '<button type="button" class="ed-add" data-edit="events.+">Event hinzufügen</button>' : ''}</div></section>` : '';
-}
-// Checks the events sent by the team page, like cleanMenu.
-export function cleanEvents(events) {
-  const text = (v, max) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
-  if (!Array.isArray(events) || events.length > 100) return 'Es sind höchstens 100 Events möglich.';
-  const out = [];
-  for (const e of events) {
-    const title = text(e?.title, 120); if (!title) return 'Bitte geben Sie jedem Event einen Namen.';
-    if (!isDay(e.date)) return `Bitte wählen Sie ein Datum für «${title}».`;
-    const time = text(e.time, 5); if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return `Bitte prüfen Sie die Zeit von «${title}».`;
-    out.push({ title, titleEn: text(e.titleEn, 120), date: e.date, time, floor: ['og', 'eg'].includes(e.floor) ? e.floor : '', text: text(e.text, 400), textEn: text(e.textEn, 400) });
-  }
-  return out.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 }

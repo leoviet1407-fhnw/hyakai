@@ -7,7 +7,7 @@ import { RULES } from './rules.js';
 const WEEK = [['mo', 'Montag'], ['di', 'Dienstag'], ['mi', 'Mittwoch'], ['do', 'Donnerstag'], ['fr', 'Freitag'], ['sa', 'Samstag'], ['so', 'Sonntag']];
 export const spansText = list => list?.length ? list.map(([a, b]) => `${a} bis ${b}`).join(' und ') : 'geschlossen';
 export const dayText = d => new Intl.DateTimeFormat('de-CH', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
-const DISH = { name: 'Name', price: 'Preis', text: 'Beschreibung', info: 'Allergene und Herkunft', off: 'Sichtbar' }, EVENT = { title: 'Name', date: 'Datum', time: 'Beginn', floor: 'Etage', text: 'Beschreibung' }, PARTNER = { name: 'Name', text: 'Text', url: 'Website' };
+const DISH = { name: 'Name', price: 'Preis', text: 'Beschreibung', info: 'Allergene und Herkunft', off: 'Sichtbar' }, EVENT = { title: 'Name', date: 'Datum', time: 'Beginn', end: 'Ende', floor: 'Etage', price: 'Preis', text: 'Beschreibung', book: 'Knopf zum Reservieren', photo: 'Foto' }, PARTNER = { name: 'Name', text: 'Text', url: 'Website' };
 
 export function changes(live, now) {
   const out = [], name = k => now.texts[k + 'Name'], add = (part, path, what, was, is) => out.push({ part, path, what, was, now: is });
@@ -15,7 +15,7 @@ export function changes(live, now) {
   // Fields of one entry, German and English.
   const fields = (part, path, title, a, b, names, value = (k, v) => show(v)) => {
     for (const [k, label] of Object.entries(names)) for (const [key, text] of [[k, label], [k + 'En', label + ' auf Englisch']])
-      if ((a[key] || '') !== (b[key] || '')) add(part, path, `${title}: ${text}`, value(k, a[key]), value(k, b[key]));
+      if (!same(a[key] || '', b[key] || '')) add(part, path, `${title}: ${text}`, value(k, a[key]), value(k, b[key]));
   };
   // Lists. Entries belong together when the key is the same, or else when the same number is left over on both sides.
   const list = (part, was, is, key, path, kind, names, value) => {
@@ -35,7 +35,7 @@ export function changes(live, now) {
     if (whole) live[part].forEach((s, n) => { const x = now[part][n]; fields(part, `${part}.${n}`, `Abschnitt ${s.title}`, s, x, { title: 'Titel' }); list(part, s.items, x.items, 'name', `${part}.${n}.`, 'Gericht', DISH, dish); });
     else { list(part, live[part], now[part], 'title', part + '.', 'Abschnitt', { title: 'Titel' }); if (flat(live[part]).length !== flat(now[part]).length || !same(flat(live[part]), flat(now[part]))) list(part, flat(live[part]), flat(now[part]), 'name', part + '.', 'Gericht', DISH, dish); for (const c of out.slice(from)) c.path = part; }
   }
-  if (!same(live.events, now.events)) list('events', live.events, now.events, 'title', 'events.', 'Event', EVENT, (k, v) => k === 'floor' ? (v ? name(v) : 'beide Etagen') : k === 'date' && v ? dayText(v) : show(v));
+  if (!same(live.events, now.events)) list('events', live.events, now.events, 'title', 'events.', 'Event', EVENT, (k, v) => k === 'floor' ? (v ? name(v) : 'beide Etagen') : k === 'date' && v ? dayText(v) : k === 'photo' ? (v ? 'eigenes Foto' : 'Bild der Etage') : k === 'book' ? (v ? 'ausgeblendet' : 'sichtbar') : show(v));
   if (!same(live.partners, now.partners)) list('partners', live.partners, now.partners, 'name', 'partners.', 'Partner', PARTNER);
   for (const [k, f] of Object.entries(TEXTS)) for (const [key, more] of [[k, ''], [k + 'En', ' auf Englisch']]) if ((live.texts[key] ?? '') !== (now.texts[key] ?? '')) add('texts', 'texts.' + k, f.name + more, show(live.texts[key]), show(now.texts[key]));
   for (const [k, w] of Object.entries(WORDS)) for (const [key, first, more] of [[k, w.de, ''], [k + 'En', w.en, ' auf Englisch']]) { const a = live.words[key] || first, b = now.words[key] || first; if (a !== b) add('words', 'words.' + k, (w.name ?? 'Beschriftung') + more, a, b); }

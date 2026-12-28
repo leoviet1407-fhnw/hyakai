@@ -1,13 +1,14 @@
 // All pages of the site as HTML, once per language. Guest pages exist in German and English, staff pages in German.
 import { zurichNow } from './booking-core.js';
-import { menuHtml, buffetHtml, eventsHtml, esc } from './menu.js';
+import { menuHtml, buffetHtml, esc } from './menu.js';
+import { comingEvents, eventsHtml, eventHtml, eventData, eventId, whenText } from './events.js';
 import { hoursHtml, partnersHtml, openingSpec } from './hours.js';
 import { TEXTS, textHtml, photosHtml } from './texts.js';
 import { staffNav } from './staff-nav.js';
 import { WORDS, GROUPS, speak, clientWords } from './words.js';
 
 // File names of the English pages; pages not listed keep their name.
-const EN = { mittagsbuffet: 'lunch-buffet', gruppen: 'groups', reservieren: 'reserve', reservation: 'reservation', kontakt: 'contact', impressum: 'legal-notice', datenschutz: 'privacy' };
+const EN = { mittagsbuffet: 'lunch-buffet', events: 'events', gruppen: 'groups', reservieren: 'reserve', reservation: 'reservation', kontakt: 'contact', impressum: 'legal-notice', datenschutz: 'privacy' };
 
 // c: content/site.json · d: what the team can change (content.js) · edit: for the editor, everything that can be changed gets data-edit="part.place".
 export function site({ c, d, logo, lang, preview, release, siteUrl, edit, photo = id => '/api/foto?id=' + id }) {
@@ -41,6 +42,12 @@ const art = (desktop, phone, extra = '') => `<picture><source media="(max-width:
 const room = (k, attrs = '', alt = '') => { const own = d.photos[k + 'Hero']; return own ? `<img src="${esc(photo(own.id))}" alt="${alt && esc(L(own, 'alt') || own.alt)}" ${attrs}>` : art('room-' + k, `room-${k}-phone`, attrs).replace('alt=""', `alt="${alt}"`); };
 const hit = (k, path) => `<a href="${href(c.floors[k].slug)}" data-floor="${k}" tabindex="-1"><path d="${path}" fill="transparent"/></a>`;
 
+// Events. Without a photo of its own, an event shows the room it takes place in.
+const today = zurichNow().day, coming = comingEvents(d.events, today), eventSlug = e => 'event-' + eventId(e);
+const bookEvent = e => `<a class="btn" href="${href('reservieren', `?${e.floor ? `etage=${e.floor}&amp;` : ''}datum=${e.date}`)}" data-book="${e.floor}" data-date="${e.date}">${w('reserve')}</a>`;
+const eventPhoto = (e, attrs) => e.photo ? `<img src="${esc(photo(e.photo.id))}" alt="${esc(L(e.photo, 'alt') || e.photo.alt)}" ${attrs}>` : e.floor ? room(e.floor, attrs) : art('facade', 'phone', attrs);
+const eventParts = { floors: { og: og.name, eg: eg.name }, edit, say, w, href: e => href(eventSlug(e)), photo: eventPhoto, book: bookEvent };
+
 // The building. The team can put its own pictures in its place; those have no separate lit floors.
 const ownWide = d.photos.buildingHero, ownPhone = d.photos.buildingPhoneHero, lit = html => html.replace('<picture>', `<picture class="${ownWide ? 'no-wide' : ''}${ownPhone ? ' no-phone' : ''}">`);
 const building = art('facade', 'phone', 'fetchpriority="high" decoding="sync"').replace(/srcset="[^"]*"/, m => ownPhone ? `srcset="${esc(photo(ownPhone.id))}"` : m).replace(/ src="[^"]*" alt=""/, m => ownWide ? ` src="${esc(photo(ownWide.id))}" alt="${esc(L(ownWide, 'alt') || ownWide.alt)}"` : m);
@@ -51,7 +58,7 @@ const home = `<h1 class="skip">${wa('homeHeading', { restaurant: texts.brand, ob
 <svg class="hit p" viewBox="0 0 780 1440" aria-hidden="true">${hit('og', 'M20 280H760V734H20Z')}${hit('eg', 'M20 734H760V1440H20Z')}</svg>
 <p class="hint">${t('hint')}</p>${label(og, 'og')}${label(eg, 'eg')}${edit ? `<button type="button" class="ed-add"${mark('photos.building.hero')}>Bild des Gebäudes</button>` : ''}</div>
 <section class="intro"><div class="in"><div><h2>${t('introTitle')}</h2><p>${t('introText')}</p></div><div><a class="btn" ${book()}>${w('reserve')}</a></div></div></section>
-${buffet(og, true)}<div data-events>${eventsHtml(d.events, lang, zurichNow().day, { floors: { og: og.name, eg: eg.name }, blanks: preview && d.untouched.events ? 2 : 0, title: t('eventsTitle'), edit, say })}</div><div data-partners>${partnersHtml(d.partners, lang, { blanks: preview && d.untouched.partners ? 3 : 0, title: t('partnersTitle'), edit, say })}</div><section class="facts"><div class="in">${['og', 'eg'].map(k => [k, floors[k]]).map(([k, f]) => `<div><h2>${t(k + 'Name')}</h2><p>${t(k + 'Where')}</p>${hours(k, 'week')}${buffetLine(f)}<a href="${href(f.slug)}">${w('toMenu')}</a></div>`).join('')}<div><h2>${t('brand')}</h2><p>${t('place')}<br>${addr}</p><a href="${map}">${w('map')}</a></div></div></section>`;
+${buffet(og, true)}<div data-events>${eventsHtml(coming.slice(0, 3), lang, { ...eventParts, blanks: preview && d.untouched.events && coming.length < 3 ? 2 : 0, title: t('eventsTitle'), all: coming.length ? `<a href="${href('events')}">${w('allEvents')}</a>` : '' })}</div><div data-partners>${partnersHtml(d.partners, lang, { blanks: preview && d.untouched.partners ? 3 : 0, title: t('partnersTitle'), edit, say })}</div><section class="facts"><div class="in">${['og', 'eg'].map(k => [k, floors[k]]).map(([k, f]) => `<div><h2>${t(k + 'Name')}</h2><p>${t(k + 'Where')}</p>${hours(k, 'week')}${buffetLine(f)}<a href="${href(f.slug)}">${w('toMenu')}</a></div>`).join('')}<div><h2>${t('brand')}</h2><p>${t('place')}<br>${addr}</p><a href="${map}">${w('map')}</a></div></div></section>`;
 
 // The lift: both floors as buttons, the current one lit.
 const lift = cur => `<div class="lift-panel" role="navigation" aria-label="${wa('lift')}"><p>${w('lift')}</p>${['og', 'eg'].map(k => { const f = floors[k], on = k === cur;
@@ -81,6 +88,9 @@ ${field('x', 'name', w('name'), 'autocomplete="name" maxlength="100" required')}
 <button class="btn">${w('reserveNow')}</button><p id="res-msg" role="alert"></p></form><div id="res-done" class="ticket" data-page="${file('reservation')}" tabindex="-1" hidden></div>${samples('Hinweise beim Reservieren', wordList(['hintFree', 'hintNone']))}${samples('Meldungen, wenn etwas fehlt oder nicht klappt', wordList(Object.keys(GROUPS.errors[2])))}</div></section>`;
 // Lunch buffet: its own address, so it can be found and shared.
 const mittagsbuffet = `${buffet(og, false, true)}<section class="plain"><div class="in"><h2>${w('goodToKnow')}</h2><dl><dt>${w('where')}</dt><dd>${w('buffetWhere', { etage: t('ogName') })}<br>${t('place')}, ${addr}<br><a href="${map}">${w('map')}</a></dd><dt>${w('when')}</dt><dd>${t('buffetDays')}, ${t('buffetHours')}</dd><dt>${w('reserveBuffet')}</dt><dd>${t('buffetReserve')}</dd><dt>${w('allergens')}</dt><dd>${t('allergens')}</dd></dl><p><a href="${href(og.slug)}">${w('menuOf', { etage: t('ogName') })}</a></p></div></section>`;
+// All coming events, and a page for each one. The page of a past event stays, so shared links still work, and says that it is over.
+const eventsPage = `${eventsHtml(coming, lang, { ...eventParts, page: true, title: t('eventsTitle') })}${edit ? `<section class="plain"><div class="in">${samples('Auf der Seite eines einzelnen Events', wordList(['eventDate', 'eventTime', 'eventPlace', 'price', 'eventOver', 'allEvents']))}${samples('Wenn keine Events geplant sind', wordList(['noEvents']))}</div></section>` : ''}`;
+const eventPage = e => eventHtml(e, lang, { ...eventParts, n: d.events.indexOf(e), over: e.date < today, place: `${t('place')}, ${addr}`, all: `<a href="${href('events')}">${w('allEvents')}</a>` });
 // Groups: a request, not a booking. The team answers it.
 const gField = (cls, name, text, attrs) => `<label class="f ${cls}">${text}<input id="grp-${name}" name="${name}" ${attrs}></label>`;
 const gruppen = `<section class="plain"><div class="in"><h1>${t('groupsTitle')}</h1><p>${w('groupsFrom', { personen: b.maxGuests + 1 })} ${t('groupsText')}</p>${test}${preview ? `<p class="sample">${T('Vorschau: Anfragen bleiben auf Ihrem Gerät. Es wird nichts verschickt.', 'Preview: requests stay on your device. Nothing is sent.')}</p>` : ''}
@@ -113,12 +123,14 @@ const pages = [
   ['home', T('Restaurant Hyakai Winterthur | Thai, Vietnamesisch & Tapas', 'Hyakai Restaurant Winterthur | Thai, Vietnamese & Tapas'), 'home', home],
   [og.slug, T('Thai & vietnamesisches Restaurant Winterthur | Hyakai', 'Thai & Vietnamese Restaurant Winterthur | Hyakai'), 'og-page', floorPage('og', og, 'eg', eg)],
   [eg.slug, `${eg.name} in Winterthur | Hyakai`, 'eg-page', floorPage('eg', eg, 'og', og)],
-  ['mittagsbuffet', T('Mittagsbuffet in Winterthur | Hyakai', 'Lunch Buffet in Winterthur | Hyakai'), 'buffet-page', mittagsbuffet], ['gruppen', T('Gruppen & Firmenessen in Winterthur | Hyakai', 'Groups & Company Meals in Winterthur | Hyakai'), '', gruppen],
+  ['mittagsbuffet', T('Mittagsbuffet in Winterthur | Hyakai', 'Lunch Buffet in Winterthur | Hyakai'), 'buffet-page', mittagsbuffet],
+  ['events', T('Events im Restaurant Hyakai Winterthur', 'Events at the Hyakai restaurant, Winterthur'), 'events-page', eventsPage], ...d.events.map(e => [eventSlug(e), `${L(e, 'title') || e.title}, ${whenText(e, lang)} | Hyakai Winterthur`, 'event-page', eventPage(e)]),
+  ['gruppen', T('Gruppen & Firmenessen in Winterthur | Hyakai', 'Groups & Company Meals in Winterthur | Hyakai'), '', gruppen],
   ['reservieren', T('Tisch reservieren | Hyakai Winterthur', 'Reserve a table | Hyakai Winterthur'), '', reservieren], ['kontakt', T('Öffnungszeiten & Adresse | Hyakai Winterthur', 'Opening hours & address | Hyakai Winterthur'), '', kontakt],
   ['reservation', say('ticketTitle') + ' | Hyakai', '', reservation], ...(lang === 'en' ? [] : [['karte', 'Website bearbeiten | Hyakai', 'editor-page', karte]]), ['404', T('Seite nicht gefunden', 'Page not found') + ' | Hyakai', '', missing],
   ['impressum', say('footLegal') + ' | Hyakai', '', impressum], ['datenschutz', say('footPrivacy') + ' | Hyakai', '', datenschutz],
 ];
-const nav = cur => [[og.slug, t('ogName')], [eg.slug, t('egName')], ['mittagsbuffet', w('navBuffet')], ['gruppen', w('navGroups')], ['kontakt', w('navContact')]].map(([s, n]) => `<a href="${href(s)}"${s === cur ? ' aria-current="page"' : ''}>${n}</a>`).join('');
+const nav = cur => [[og.slug, t('ogName')], [eg.slug, t('egName')], ['mittagsbuffet', w('navBuffet')], ...(coming.length || edit ? [['events', w('navEvents')]] : []), ['gruppen', w('navGroups')], ['kontakt', w('navContact')]].map(([s, n]) => `<a href="${href(s)}"${s === cur ? ' aria-current="page"' : ''}>${n}</a>`).join('');
 const other = lang === 'en' ? 'de' : 'en', hasBoth = s => !['team', 'karte', '404'].includes(s);
 const twin = s => preview ? '#' : (lang === 'en' ? '../' : 'en/') + file(hasBoth(s) ? s : 'home', other).replace(/^index\.html$/, '');
 // Pages change at once, except between the floors and from a floor back home: those fade.
@@ -129,16 +141,19 @@ const about = {
   [og.slug]: T('Thailändische und vietnamesische Küche im 1. OG der Archhöfe Winterthur. Karte, Mittagsbuffet und Online-Reservation.', 'Thai and Vietnamese cooking on the 1st floor of the Archhöfe in Winterthur. Menu, lunch buffet and online reservations.'),
   [eg.slug]: T('Internationale Tapas und Streetfood, ganz ungezwungen, im Erdgeschoss der Archhöfe Winterthur. Karte, Öffnungszeiten und Online-Reservation.', 'Casual international tapas and street food on the ground floor of the Archhöfe in Winterthur. Menu, opening hours and online reservations.'),
   mittagsbuffet: T('Mittagsbuffet mit 28 bis 30 Gerichten im Restaurant Hyakai in den Archhöfen Winterthur. Tage, Zeiten, Preis und Gerichte.', 'Lunch buffet with 28 to 30 dishes at the Hyakai restaurant in the Archhöfe, Winterthur. Days, times, price and dishes.'),
+  events: T('Kommende Events im Restaurant Hyakai in den Archhöfen Winterthur, mit Datum, Zeit und Online-Reservation.', 'Coming events at the Hyakai restaurant in the Archhöfe, Winterthur, with dates, times and online reservations.'),
+  ...Object.fromEntries(d.events.map(e => [eventSlug(e), [whenText(e, lang) + '.', (L(e, 'text') || e.text || '').replace(/\s+/g, ' '), whole + '.'].filter(Boolean).join(' ').slice(0, 300)])),
   gruppen: T(`Essen mit Gruppe oder Firma im Hyakai in Winterthur, ab ${b.maxGuests + 1} Personen. Schicken Sie uns Datum und Personenzahl, wir machen einen Vorschlag.`, `Meals for groups and companies at Hyakai in Winterthur, from ${b.maxGuests + 1} guests. Send us the date and number of guests for a suggestion.`),
   reservieren: T('Reservieren Sie online einen Tisch im Hyakai in Winterthur. Sie erhalten die Bestätigung sofort.', 'Reserve a table at Hyakai in Winterthur online. You get your confirmation at once.'),
   kontakt: T('Adresse, Öffnungszeiten, Telefon und Karte: ', 'Address, opening hours, phone and map: ') + whole + '.',
   impressum: T('Impressum des Restaurants Hyakai in Winterthur.', 'Legal notice of the Hyakai restaurant in Winterthur.'), datenschutz: T('So verwendet das Restaurant Hyakai in Winterthur Ihre Angaben.', 'How the Hyakai restaurant in Winterthur uses your details.'),
 };
+const eventOf = s => d.events.find(e => eventSlug(e) === s), over = s => (eventOf(s)?.date ?? today) < today;
 const url = (s, l = lang) => siteUrl + (l === 'en' ? 'en/' : '') + (s === 'home' ? '' : file(s, l));
 const open = s => !['team', 'karte', 'reservation', '404'].includes(s);
 // What Google and WhatsApp read. Full addresses need the domain, so this appears once siteUrl is set.
 const seo = (title, cur) => {
-  const own = d.photos.shareHero, share = own ? siteUrl + 'api/foto?id=' + own.id : siteUrl + 'share.jpg';
+  const event = eventOf(cur), own = event?.photo ?? d.photos.shareHero, share = own ? siteUrl + 'api/foto?id=' + own.id : siteUrl + 'share.jpg';
   const icon = `<link rel="icon" href="${up}icon.svg" type="image/svg+xml">`;
   if (preview || !siteUrl || !open(cur)) return preview ? '' : icon;
   const place = { '@context': 'https://schema.org', '@type': 'Restaurant', '@id': url('home', 'de') + '#restaurant', name: texts.brand, url: url('home', 'de'), image: share,
@@ -147,19 +162,21 @@ const seo = (title, cur) => {
     ...(texts.phone && { telephone: texts.phone }), ...(texts.email && { email: texts.email }), ...((texts.instagram || texts.facebook) && { sameAs: [texts.instagram, texts.facebook].filter(Boolean) }), openingHoursSpecification: openingSpec(d.hours) };
   return `${icon}<link rel="canonical" href="${url(cur)}"><link rel="alternate" hreflang="de" href="${url(cur, 'de')}"><link rel="alternate" hreflang="en" href="${url(cur, 'en')}"><link rel="alternate" hreflang="x-default" href="${url(cur, 'de')}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Hyakai"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(google(cur, 'text') || (about[cur] ?? about.home))}"><meta property="og:url" content="${url(cur)}"><meta property="og:locale" content="${T('de_CH', 'en_GB')}"><meta property="og:image" content="${share}">${own ? '' : '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'}<meta name="twitter:card" content="summary_large_image">
-${['home', 'kontakt'].includes(cur) ? `<script type="application/ld+json">${JSON.stringify(place).replace(/</g, '\\u003c')}</script>` : ''}`;
+${event || ['home', 'kontakt'].includes(cur) ? `<script type="application/ld+json">${JSON.stringify(event ? eventData(event, lang, { place, url: url(cur), image: share }) : place).replace(/</g, '\\u003c')}</script>` : ''}`;
 };
 const head = (title, cur, extra = '') => `<!DOCTYPE html>
 <html lang="${T('de-CH', 'en')}"><head><meta charset="utf-8">${cur === '404' && !edit ? `<base href="${T('/', '/en/')}">` : ''}<title>${esc(title)}</title>${extra}
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${esc(google(cur, 'text') || (about[cur] ?? about.home))}">${seo(title, cur)}
-${release && !['team', 'karte', 'reservation', '404'].includes(cur) ? '' : '<meta name="robots" content="noindex">'}<link rel="stylesheet" href="${up}style.css">${preview ? '' : fade(cur)}</head>`;
+${release && open(cur) && !over(cur) ? '' : '<meta name="robots" content="noindex">'}<link rel="stylesheet" href="${up}style.css">${preview ? '' : fade(cur)}</head>`;
+// The list of pages for search engines. Past events are left out.
+const sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${pages.map(p => p[0]).filter(k => open(k) && !over(k)).flatMap(k => ['de', 'en'].map(l => `<url><loc>${url(k, l)}</loc>${['de', 'en'].map(x => `<xhtml:link rel="alternate" hreflang="${x}" href="${url(k, x)}"/>`).join('')}</url>`)).join('\n')}\n</urlset>\n`;
 const link = (s, n) => `<a href="${href(s)}">${n}</a>`;
-// The way back, at the same place on every page but the homepage. Without a page before it, it leads home (site.js, preview.js).
-const back = cur => cur === 'home' && !preview ? '' : `<a class="back" href="${href('home')}" data-back><i aria-hidden="true">←</i>${w('back')}</a>`;
+// The way back, at the same place on every page but the homepage. Without a page before it, it leads home, or from an event to all events (site.js, preview.js).
+const back = cur => cur === 'home' && !preview ? '' : `<a class="back" href="${href(cur.startsWith('event-') ? 'events' : 'home')}" data-back><i aria-hidden="true">←</i>${w('back')}</a>`;
 const shell = (body, cur) => cur === 'karte' && !preview ? body : `<a class="skip" href="#inhalt">${w('skip')}</a>${release || edit ? '' : `<p class="note" style="max-width:none">${T('Vorschau. Alles mit «folgt» ist noch nicht bestätigt.', 'Preview. “To follow” means not confirmed yet.')}</p>`}
 <header class="top"><div class="in"><a class="logo" href="${href('home')}" aria-label="${wa('logoLabel', { restaurant: texts.brand })}">${logo}</a><nav aria-label="${wa('mainMenu')}">${nav(cur)}</nav><a class="lang" href="${twin(cur)}" hreflang="${other}" lang="${other}" data-lang="${other}" aria-label="${wa('langLabel')}">${w('langButton')}</a><a class="btn" ${book()}>${w('reserve')}</a></div></header>
 <main id="inhalt">${back(cur)}${body}</main>
-<footer><div class="in"><p>${t('brand')}, ${t('place')}, ${addr}</p>${link(og.slug, t('ogName'))}${link(eg.slug, t('egName'))}${link('mittagsbuffet', w('footBuffet'))}${link('gruppen', w('navGroups'))}${link('kontakt', w('navContact'))}${link('impressum', w('footLegal'))}${link('datenschutz', w('footPrivacy'))}${texts.instagram ? `<a href="${esc(texts.instagram)}"${mark('texts.instagram')} target="_blank" rel="noopener">Instagram</a>` : ''}${texts.facebook ? `<a href="${esc(texts.facebook)}"${mark('texts.facebook')} target="_blank" rel="noopener">Facebook</a>` : ''}${preview ? link('reservation', w('myReservation')) + (lang === 'en' ? '' : link('karte', 'Website bearbeiten')) : ''}</div></footer>`;
+<footer><div class="in"><p>${t('brand')}, ${t('place')}, ${addr}</p>${link(og.slug, t('ogName'))}${link(eg.slug, t('egName'))}${link('mittagsbuffet', w('footBuffet'))}${link('events', w('navEvents'))}${link('gruppen', w('navGroups'))}${link('kontakt', w('navContact'))}${link('impressum', w('footLegal'))}${link('datenschutz', w('footPrivacy'))}${texts.instagram ? `<a href="${esc(texts.instagram)}"${mark('texts.instagram')} target="_blank" rel="noopener">Instagram</a>` : ''}${texts.facebook ? `<a href="${esc(texts.facebook)}"${mark('texts.facebook')} target="_blank" rel="noopener">Facebook</a>` : ''}${preview ? link('reservation', w('myReservation')) + (lang === 'en' ? '' : link('karte', 'Website bearbeiten')) : ''}</div></footer>`;
 const scripts = names => names.map(n => `<script src="${up}${n}.js"></script>`).join('');
 const auto = Object.fromEntries(pages.map(([k, title]) => [G[k] ?? k, { title, text: about[k] ?? '' }]));
 for (const p of pages) p[1] = google(p[0], 'title') || p[1];
@@ -169,5 +186,5 @@ const forScripts = `<script type="application/json" id="words">${JSON.stringify(
 const full = k => { const [slug, title, cls, html] = pages.find(p => p[0] === k); return `${head(title, slug, slug === 'karte' ? '<link rel="stylesheet" href="staff-nav.css"><link rel="stylesheet" href="editor.css">' : edit ? '<link rel="stylesheet" href="editor.css">' : '')}<body class="${cls}"${test ? ' data-test' : ''}>${shell(html, slug)}${!edit && ['reservieren', 'reservation', 'gruppen', 'team'].includes(slug) ? forScripts : ''}${scripts(edit ? ['editor-frame'] : slug === 'karte' ? ['common', 'kit', 'editor'] : CLIENT)}</body></html>`; };
 // All pages in one, for the preview.
 const views = () => shell(pages.map(([k, title, cls, html], i) => `<div data-view="${k}" data-title="${esc(title)}" data-body="${cls}" class="${cls}" tabindex="-1" style="outline:0"${i ? ' hidden' : ''}>${html}</div>`).join('\n'), 'home') + forScripts;
-return { pages, head, shell, scripts, file, url, open, full, views, auto };
+return { pages, head, shell, scripts, file, url, open, full, views, auto, sitemap };
 }

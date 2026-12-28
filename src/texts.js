@@ -102,7 +102,7 @@ export function cleanLegal(l) {
   return out;
 }
 // Title and description for Google, per page. Empty ones are written by the site itself.
-export const GOOGLE = ['home', 'og', 'eg', 'mittagsbuffet', 'gruppen', 'reservieren', 'kontakt', 'reservation', 'impressum', 'datenschutz', '404'];
+export const GOOGLE = ['home', 'og', 'eg', 'mittagsbuffet', 'events', 'gruppen', 'reservieren', 'kontakt', 'reservation', 'impressum', 'datenschutz', '404'];
 export function cleanGoogle(g) {
   const out = {};
   for (const k of GOOGLE) out[k] = Object.fromEntries([['title', 90], ['titleEn', 90], ['text', 300], ['textEn', 300]].map(([f, max]) => [f, text(g?.[k]?.[f], max).replace(/\n/g, ' ')]));

@@ -1,5 +1,6 @@
 // Everything the team can change, in one place: the first content, the checks, and how saved parts replace the first ones.
-import { cleanMenu, cleanEvents } from './menu.js';
+import { cleanMenu } from './menu.js';
+import { cleanEvents } from './events.js';
 import { cleanHours, cleanPartners, firstHours, known } from './hours.js';
 import { firstTexts, cleanTexts, cleanPhotos, firstLegal, cleanLegal, cleanGoogle } from './texts.js';
 import { cleanRules, oldRules } from './rules.js';

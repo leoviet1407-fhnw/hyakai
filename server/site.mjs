@@ -38,10 +38,12 @@ export function createSite(env, { siteUrl, onPool }) {
   const root = new URL('../dist/', import.meta.url).pathname, release = env.LIVE === '1';
   // Pages are drawn fresh for every visit, so "Heute" and past events are always right.
   let last = {}; // what the team had published when the database last answered
-  async function page(name, lang) {
+  async function drawing() {
     try { const all = await within(contents(), 6000); last = Object.fromEntries(Object.keys(PARTS).filter(k => all[k]).map(k => [k, all[k].menu])); } catch (e) { console.error('contents:', e.message); }
-    const draw = l => pages({ c: site, d: liveContent(first, last, base), logo, lang: l, release, siteUrl: release ? site.siteUrl : siteUrl });
-    const s = draw(lang), found = s.pages.find(([k]) => k !== '404' && s.file(k) === name);
+    return l => pages({ c: site, d: liveContent(first, last, base), logo, lang: l, release, siteUrl: release ? site.siteUrl : siteUrl });
+  }
+  async function page(name, lang) {
+    const s = (await drawing())(lang), found = s.pages.find(([k]) => k !== '404' && s.file(k) === name);
     return new Response(s.full(found ? found[0] : '404'), { status: found ? 200 : 404, headers: { 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-frame-options': 'DENY' } });
   }
   async function respond(request, { ip } = {}) {
@@ -50,6 +52,7 @@ export function createSite(env, { siteUrl, onPool }) {
       let app; try { app = await open(); } catch (e) { console.error('database:', e.message); return Response.json({ code: 'server', fehler: speak(last.words, url.searchParams.get('lang') === 'en' ? 'en' : 'de')('errServer') }, { status: 503 }); }
       return (/^\/api\/(team\/)?party(\/|$)/.test(url.pathname) ? app.party : app.handle)(request, { ip });
     }
+    if (url.pathname === '/sitemap.xml') { const draw = await drawing(); return new Response(draw('de').sitemap(), { headers: { 'content-type': 'application/xml; charset=utf-8' } }); }
     if (url.pathname === '/robots.txt') return new Response(release ? `User-agent: *\nDisallow: /api/\n\nSitemap: ${site.siteUrl}sitemap.xml\n` : 'User-agent: *\nDisallow: /\n', { headers: { 'content-type': 'text/plain' } });
     // The team's reservations, the invitation to the opening party and its guest list: pages of their own, outside the editor.
     const own = { '/einladung.html': guestPage, '/gaeste.html': listPage, '/team.html': deskPage }[url.pathname];

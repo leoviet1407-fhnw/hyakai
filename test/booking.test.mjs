@@ -4,7 +4,8 @@ import { createApp } from '../src/booking-app.js';
 import { memoryStore } from '../src/store-memory.js';
 import { postgresStore } from '../server/store-postgres.mjs';
 import { teamLogin } from '../server/team.mjs';
-import { menuHtml, buffetHtml, eventsHtml } from '../src/menu.js';
+import { menuHtml, buffetHtml } from '../src/menu.js';
+import { comingEvents, eventsHtml, eventData } from '../src/events.js';
 import { zurichNow, starts, toTime } from '../src/booking-core.js';
 import { hoursHtml, partnersHtml, openingSpec, firstHours } from '../src/hours.js';
 import { textHtml, photosHtml } from '../src/texts.js';
@@ -179,8 +180,8 @@ for (const kind of ['memory', ...(process.env.TEST_DATABASE_URL ? ['postgres'] :
     await save('events', [{ title: 'Später', date: '2027-03-02', time: '18:30', floor: 'eg' }, { title: 'Früher <i>', date: '2027-02-10', floor: 'x' }]); const ev = (await inside()).inhalt.events;
     assert.deepEqual(ev.map(e => [e.title, e.floor]), [['Früher <i>', ''], ['Später', 'eg']]);
     for (const bad of [[{ title: '', date: '2027-02-10' }], [{ title: 'A', date: '2027-02-30' }], [{ title: 'A', date: '2027-02-10', time: '25:00' }]]) assert.equal((await save('events', bad)).code, 'inhalt');
-    const show = (day, lang = 'de') => eventsHtml(ev, lang, day, { floors: { eg: 'Tapas' } });
-    assert.match(show('2027-02-10'), /Früher &lt;i&gt;[^]*18:30 Uhr<br>Tapas/); assert.ok(!show('2027-02-11').includes('Früher')); assert.equal(show('2027-03-03'), ''); assert.match(show('2027-02-11', 'en'), /March 2027/);
+    const show = (day, lang = 'de') => eventsHtml(comingEvents(ev, day), lang, { floors: { eg: 'Tapas' } });
+    assert.match(show('2027-02-10'), /Früher &lt;i&gt;[^]*18:30 Uhr, Tapas/); assert.ok(!show('2027-02-11').includes('Früher')); assert.equal(show('2027-03-03'), ''); assert.match(show('2027-02-11', 'en'), /March 2027/);
     await save('events', []); assert.deepEqual((await publish()).inhalt.events, [], 'removing the last event works');
   });
   await store.close?.();
@@ -228,6 +229,19 @@ test('hidden dishes stay in the menu and are not shown to guests', () => {
   assert.equal(og[0].items[1].off, true); assert.ok(!('off' in og[0].items[0])); assert.ok(!('off' in PARTS.og([{ title: 'A', items: [dish('x', 'yes')] }])[0].items[0]));
   const page = draw('de', false, liveContent(first, { og, buffet: og }, cfg)).map(x => x[1]).join(''); assert.match(page, /Sichtbar/); assert.ok(!/Verborgen|Weg<|Leerer Teil/.test(page));
   const edit = draw('de', true, liveContent(first, { og: [{ title: 'A', items: [og[0].items[1], og[0].items[0]] }] }, cfg)).map(x => x[1]).join(''); assert.match(edit, /data-edit="og\.0\.1"><b>Sichtbar/, 'places keep their number');
+});
+test('events have pages of their own', () => {
+  const ev = PARTS.events([
+    { title: 'Über <b>', date: '2027-03-05', time: '18:00', end: '01:00', floor: 'eg', price: 'CHF 1', text: 'Eins\nZwei', book: 'none' }, { title: 'Über <b>', date: '2027-03-05' }, { id: 'alt', title: 'Neuer Name', titleEn: 'New name', date: '2020-01-01' }, { title: '日本', date: '2099-07-01', time: '19:00' }]);
+  assert.deepEqual(ev.map(e => e.id), ['alt', 'ueber-b-2027-03-05-2', 'ueber-b-2027-03-05', 'event-2099-07-01']); assert.deepEqual(PARTS.events(ev), ev, 'saving again changes nothing');
+  assert.equal(typeof PARTS.events([{ title: 'A', date: '2027-03-05', end: '20:00' }]), 'string'); assert.equal(typeof PARTS.events([{ title: 'A', date: '2027-03-05', photo: { id: 'x' } }]), 'string');
+  const s = site({ c, d: liveContent(first, { events: ev }, cfg), logo: '', lang: 'de', release: true, siteUrl: 'https://x.test/' }), p = k => s.full(k);
+  assert.match(p('event-alt'), /Dieser Event ist vorbei/); assert.match(p('event-alt'), /noindex/); assert.ok(!/datum=2020/.test(p('event-alt')));
+  assert.match(p('event-event-2099-07-01'), /reservieren\.html\?datum=2099-07-01/); assert.ok(!/noindex/.test(p('event-event-2099-07-01'))); assert.match(p('event-event-2099-07-01'), /en\/event-event-2099-07-01\.html/);
+  const list = p('events'); assert.ok(!list.includes('Neuer Name')); assert.ok(list.includes('href="event-event-2099-07-01.html"'));
+  const map = s.sitemap(); assert.ok(map.includes('/events.html') && map.includes('event-event-2099-07-01') && !map.includes('event-alt') && !map.includes('karte'));
+  const data = eventData(ev[2], 'de', { place: { '@context': 'x', name: 'Hyakai', url: 'u' }, url: 'u', image: 'i' }); assert.equal(data.startDate, '2027-03-05T18:00:00+01:00'); assert.equal(data.endDate, '2027-03-06T01:00:00+01:00');
+  const none = site({ c, d: liveContent(first, { events: [] }, cfg), logo: '', lang: 'de', release: true, siteUrl: 'https://x.test/' }); assert.match(none.full('events'), /Zurzeit sind keine Events geplant/); assert.ok(!/class="events"/.test(none.full('home')));
 });
 test('changes are listed in plain words, and nothing is listed twice', () => {
   const live = liveContent(first, { og: PARTS.og([{ title: 'A', items: [{ name: 'Eins', price: '18.5' }, { name: 'Zwei' }, { name: 'Drei' }] }]) }, cfg), of = fn => { const now = structuredClone(live); fn(now); return changes(live, now).map(c => [c.what, c.was, c.now]); };
