@@ -1,7 +1,6 @@
 // The team's side of the reservations: one list per day, blocked times, the rules, and the daily job.
 // Every change carries `rev`, so two people cannot overwrite each other. A second look is asked for with the code 'sicher'.
 import { isDay, toMin, toTime, addDays, spansOn, peak } from './booking-core.js';
-import { PARTS } from './content.js';
 import { json, Problem, hash, newToken, text, isEmail, niceDay } from './booking-help.js';
 
 const FLOORS = ['og', 'eg'];
@@ -83,16 +82,6 @@ export function deskRoutes({ store, load, clock, letter, linkOf, mails, cancelle
       await store.addBlock({ id: crypto.randomUUID(), floor, day, start, end, note: text(body.grund, 100) }); return json({ ok: true }, 201);
     },
     'POST /api/team/sperre-weg': async ({ body }) => { await store.dropBlock(String(body.id ?? '')); return json({ ok: true }); },
-    // Seats and booking rules. Saved at once, and kept as a version like everything the team publishes.
-    'GET /api/team/regeln': async () => json({ regeln: (await load()).d.rules, stand: (await store.contents()).rules?.version ?? 0 }),
-    'POST /api/team/regeln': async ({ body }) => {
-      const rules = PARTS.rules(body.regeln); if (typeof rules === 'string') throw new Problem(400, 'inhalt', rules);
-      const all = await store.contents(), stand = all.rules?.version ?? 0;
-      if (Number(body.stand) !== stand) throw new Problem(409, 'version', 'Jemand anderes hat das inzwischen geändert. Bitte laden Sie die Seite neu.');
-      await store.publish({ rules }, {}, ['rules']);
-      if (all['draft:rules']) await store.drop('draft:rules', all['draft:rules'].version); // an older draft must not bring the old rules back
-      return json({ regeln: rules, stand: stand + 1 });
-    },
     // Once a day, from outside: reminders, and deleting what is too old. Calling it more often does no harm.
     'GET /api/taeglich': async () => {
       const now = await load(), { cfg } = now, t = clock(); let sent = 0;

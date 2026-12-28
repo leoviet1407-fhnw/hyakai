@@ -30,7 +30,7 @@ for (const kind of ['memory', ...(url ? ['postgres'] : [])]) test('desk, ' + kin
   const guest = o => call('POST', '/api/reservieren', { etage: 'og', datum: NEXT, zeit: '19:00', personen: 2, name: 'Gast', email: 'g@desk.ch', telefon: '052 111 22 33', ...o });
 
   await t.test('everything needs the login', async () => {
-    open = false; for (const [m, p] of [['GET', 'tag'], ['GET', 'suche'], ['GET', 'regeln'], ['POST', 'reservieren'], ['POST', 'aendern'], ['POST', 'stornieren'], ['POST', 'sperre'], ['POST', 'sperre-weg'], ['POST', 'regeln']]) assert.equal((await call(m, '/api/team/' + p, m === 'POST' ? {} : undefined)).http, 401, p); open = true;
+    open = false; for (const [m, p] of [['GET', 'tag'], ['GET', 'suche'], ['POST', 'reservieren'], ['POST', 'aendern'], ['POST', 'stornieren'], ['POST', 'sperre'], ['POST', 'sperre-weg']]) assert.equal((await call(m, '/api/team/' + p, m === 'POST' ? {} : undefined)).http, 401, p); open = true;
   });
   let a;
   await t.test('adds guests; asks before closed or full times', async () => {
@@ -58,9 +58,10 @@ for (const kind of ['memory', ...(url ? ['postgres'] : [])]) test('desk, ' + kin
     assert.equal((await call('POST', '/api/team/sperre', { datum: NEXT, von: '99:00' })).code, 'zeit');
     const r = await Promise.all(Array.from({ length: 6 }, (_, n) => guest({ email: `p${n}@desk.ch` }))); assert.equal(r.filter(x => x.http === 201).length, 3, '4 by the team and 6 online fill 10 places'); assert.ok(!(await free()).includes('19:00'));
   });
-  await t.test('rules are saved at once, not over somebody else', async () => {
-    const { regeln, stand } = await call('GET', '/api/team/regeln'), s = await call('POST', '/api/team/regeln', { stand, regeln: { ...regeln, ogSeats: 12 } }); assert.equal(s.http, 200); assert.ok((await free()).includes('19:00'), 'two more places');
-    assert.equal((await call('POST', '/api/team/regeln', { stand, regeln })).code, 'version'); assert.equal((await call('POST', '/api/team/regeln', { stand: s.stand, regeln: { ...regeln, ogSeats: 0 } })).code, 'inhalt'); await call('POST', '/api/team/regeln', { stand: s.stand, regeln });
+  await t.test('seats changed in the editor count once they are published', async () => {
+    const set = async ogSeats => { const now = await call('GET', '/api/team/inhalt'); assert.equal((await call('POST', '/api/team/entwurf', { teil: 'rules', version: now.stand.rules ?? 0, inhalt: { ...now.inhalt.rules, ogSeats } })).http, 200); return (await call('GET', '/api/team/inhalt')).stand; };
+    const before = (await call('GET', '/api/team/inhalt')).inhalt.rules.ogSeats, stand = await set(12); assert.ok(!(await free()).includes('19:00'), 'only a draft'); assert.equal((await call('POST', '/api/team/veroeffentlichen', { stand })).http, 200); assert.ok((await free()).includes('19:00'), 'two more places');
+    await call('POST', '/api/team/veroeffentlichen', { stand: await set(before) }); assert.ok(!(await free()).includes('19:00'));
   });
   await t.test('search by name, phone and e-mail', async () => {
     const find = async q => (await call('GET', '/api/team/suche?q=' + encodeURIComponent(q))).treffer; assert.ok((await find('+41 52 123 45')).some(x => x.id === a.id)); assert.ok((await find('test')).length > 3); assert.equal((await find('p1@desk')).length <= 1, true); assert.equal((await find('%%')).length, 0);

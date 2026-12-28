@@ -42,7 +42,7 @@ Environment variables, never files in this repository:
 `team.html` (reservations) and `karte.html` ("Website bearbeiten": texts, menus, buffet, events, photos, opening hours, partners, company details, privacy page and Google texts). Guests don't see a link to them.
 
 ## Reservations for the team
-- One list per day and floor: time, name, number of guests. `src/desk.js` is the API, `src/desk-page.js`, `src/desk-client.js` and `src/desk.css` the page, in German and English. Seats per floor and the booking rules are changed there too (`team.html#regeln`).
+- One list per day and floor: time, name, number of guests. `src/desk.js` is the API, `src/desk-page.js`, `src/desk-client.js` and `src/desk.css` the page, in German and English. Seats per floor and the booking rules are changed in the website editor, under "Einstellungen".
 - There are no tables: a time is free while the guests who are there at the same moment fit into the seats of the floor.
 - Every change sends `rev`, so two tablets cannot overwrite each other. The answer `sicher` means: allowed, but ask first (closed or full); `trotzdem` saves it anyway.
 - Blocked times stop online bookings only. Opening hours and closed days belong to the editor.

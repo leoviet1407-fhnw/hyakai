@@ -1,12 +1,12 @@
 // "Website bearbeiten". The team chooses what to change, fills in a form and publishes everything together.
-// Three layers: live (what guests see), data (the draft, saved on the server at once) and form (what is being typed, not taken over yet).
-// Only checked changes reach the draft, so one unfinished entry never blocks the others.
+// Two layers: live (what guests see) and data (the draft). What is typed goes into the draft by itself, field by field, once it is right,
+// so one unfinished entry never blocks the others. Only new things (a dish, an event) are added with a button.
 {
   const box = document.getElementById('editor'), kit = window.hyakaiKit;
-  const { api, preview } = window.hyakai, { base, PARTS, TEXTS, WORDS, COMPANY, same, changes, spansText, dayText, known } = kit;
+  const { api, preview } = window.hyakai, { base, PARTS, TEXTS, WORDS, COMPANY, RULES, same, changes, spansText, dayText, known } = kit;
   const el = (tag, props, ...kids) => { const { data: set, ...p } = props ?? {}, n = window.hyakai.el(tag, p, ...kids.flat(9).filter(k => k != null && k !== false)); if (set) Object.assign(n.dataset, set); return n; };
   const PAGES = [['home', 'Startseite'], ['thai-viet', 'og'], ['tapas-streetfood', 'eg'], ['mittagsbuffet', 'Mittagsbuffet'], ['gruppen', 'Gruppen'], ['reservieren', 'Reservieren'], ['kontakt', 'Kontakt'], ['impressum', 'Impressum'], ['datenschutz', 'Datenschutz'], ['reservation', 'Bestätigung und E-Mails'], ['404', 'Seite nicht gefunden']];
-  const NAMES = { og: 'Karte oben', eg: 'Karte unten', buffet: 'Buffet', events: 'Events', hours: 'Öffnungszeiten', rules: 'Plätze und Reservationen', partners: 'Partner', texts: 'Texte und Kontakt', words: 'Knöpfe und Beschriftungen', photos: 'Fotos', legal: 'Firma und Datenschutz', google: 'Google-Texte' };
+  const NAMES = { og: 'Karte oben', eg: 'Karte unten', buffet: 'Buffet', events: 'Events', hours: 'Öffnungszeiten', rules: 'Einstellungen für Reservationen', partners: 'Partner', texts: 'Texte und Kontakt', words: 'Knöpfe und Beschriftungen', photos: 'Fotos', legal: 'Firma und Datenschutz', google: 'Google-Texte' };
   const PAGE_OF = { og: 'thai-viet', eg: 'tapas-streetfood', buffet: 'mittagsbuffet', events: 'home', partners: 'home', hours: 'kontakt', rules: 'reservieren' };
   const WEEK = [['mo', 'Montag'], ['di', 'Dienstag'], ['mi', 'Mittwoch'], ['do', 'Donnerstag'], ['fr', 'Freitag'], ['sa', 'Samstag'], ['so', 'Sonntag']], FLOORS = ['og', 'eg'];
   const first = kit.firstContent(base.c, base.b), photo = id => window.hyakaiPhoto ? window.hyakaiPhoto(id) : '/api/foto?id=' + id;
@@ -22,8 +22,9 @@
   // Every change passes here. It is checked first; what is wrong comes back as a text, and the draft stays as it was.
   function commit(part, fn, message) {
     const next = clone(data[part]); fn(next); const clean = PARTS[part](next); if (typeof clean === 'string') return clean;
-    undo.push([part, clone(data[part])]); undo.splice(0, undo.length - 40); put(part, clean); if (message) toast(message, true); return '';
+    remember(part, data[part]); put(part, clean); if (message) toast(message, true); return '';
   }
+  function remember(part, was) { undo.push([part, clone(was)]); undo.splice(0, undo.length - 40); }
   function put(part, clean) { data[part] = Array.isArray(clean) ? clean : { ...first[part], ...clean }; if (!own.includes(part)) own.push(part); dirty.add(part); save(); status(); redraw(); }
   function takeBack() { const u = undo.pop(); if (!u) return; put(u[0], PARTS[u[0]](u[1])); toast('Die letzte Änderung ist zurückgenommen.'); render(true); }
   function save() { return saving ??= run().finally(() => { saving = null; }); }
@@ -51,7 +52,7 @@
   // The frame is loaded only once and then redrawn: loading it again would add a step to the browser's history.
   let begun = false, shown = '';
   function load() { ui.page.value = page; if (ready) draw(); else if (!begun && seen()) { begun = true; shown = page + lang; ui.frame.srcdoc = site(trial()).full(page); } }
-  function trial() { if (!form) return; const d = clone(data[form.part]); form.apply(d, form.v); return { [form.part]: d }; }
+  function trial() { if (!form) return; const d = clone(form.base); form.apply(d, form.v); return { [form.part]: d }; }
   let waiting;
   function redraw() { // at most once per frame, however fast someone types
     if (waiting) return; waiting = requestAnimationFrame(() => {
@@ -62,7 +63,9 @@
     if (!ready || !seen()) return; const body = new DOMParser().parseFromString(site(trial()).full(page), 'text/html').body, fresh = shown !== page + lang; shown = page + lang;
     body.querySelectorAll('script').forEach(s => s.remove()); send({ html: body.innerHTML, look: body.className, top: fresh, select: chosen, show: fresh && !!chosen });
   }
-  function look(to, path = '') { chosen = path; if (to && to !== page) { page = to; load(); } else if (ready) send({ select: chosen, show: true }); else load(); }
+  // Someone who pressed something in the page view stays on that page, and it does not move. Otherwise the page is left only when it does not show the place.
+  let pressed = false; const shows = path => { const m = marksOn(page); return m.main.includes(path) || m.frame.includes(path); };
+  function look(to, path = '') { chosen = path; if (pressed) return ready ? send({ select: chosen }) : load(); if (path && to !== page && shows(path)) to = page; if (to && to !== page) { page = to; load(); } else if (ready) send({ select: chosen, show: true }); else load(); }
   function fit() {
     const { clientWidth: w, clientHeight: h } = ui.view; if (!w) return; const wide = device === 'wide' ? Math.max(1280, w) : Math.min(390, w), k = Math.min(1, w / wide);
     Object.assign(ui.frame.style, { width: wide + 'px', height: h / k + 'px', transform: `scale(${k}) translateX(-50%)` }); load();
@@ -72,18 +75,16 @@
   // ---- moving around. Every screen is a step in the browser's history, so "back" works as people expect.
   const keep = r => { try { sessionStorage.setItem('hyakai-editor', JSON.stringify(r)); } catch { /* starts at the overview then */ } };
   const places = {}, spot = () => { places[JSON.stringify(route)] = ui.main.scrollTop; };
-  // Seats and booking rules are changed on the reservation page.
-  const rules = async () => { if (!await leave() || !await save()) return; if (preview) toast('Plätze und Regeln ändern Sie auf der Seite «Reservationen».'); else location.href = box.dataset.team + '#regeln'; };
-  async function go(...r) { if (r[0] === 'reservationen') return rules(); if (!await leave()) return false; spot(); history.pushState({ editor: r, from: route }, ''); route = r; sorting = false; keep(r); full(false); ui.toast.hidden = true; render(); return true; }
+  async function go(...r) { if (!await leave()) return false; spot(); history.pushState({ editor: r, from: route }, ''); route = r; sorting = false; keep(r); full(false); ui.toast.hidden = true; render(); return true; }
   // After saving or giving up: back to the list, and the finished form is not a step in the history.
-  function up(...r) { form = null; if (same(history.state?.from?.map(String), r.map(String))) return history.back(); history.replaceState({ editor: r }, ''); route = r; keep(r); render(); }
+  function up(...r) { form = null; if (fromView) { fromView = false; setTimeout(() => full(true), 60); } if (same(history.state?.from?.map(String), r.map(String))) return history.back(); history.replaceState({ editor: r }, ''); route = r; keep(r); render(); }
   const back = async r => { if (await leave()) up(...r); };
-  // Something typed and not taken over: ask before it is lost.
-  let asking;
+  // Something typed that is not right yet, or a new thing not added yet: ask before it is lost.
+  let asking, fromView = false; // fromView: on a small screen, "Fertig" goes back to the page view it was opened from
   async function leave() {
-    if (!form?.dirty) { form = null; return true; } if (asking) return false; asking = true;
-    const a = await ask('Änderung übernehmen?', 'Sie haben etwas geändert und noch nicht übernommen.', [['Übernehmen', 'yes', 'go'], ['Verwerfen', 'no'], ['Weiter bearbeiten', '']]); asking = false;
-    if (a === 'yes') return form.submit(true); if (a === 'no') { form = null; redraw(); return true; } return false;
+    if (!form?.unsaved()) { form = null; return true; } if (asking) return false; asking = true; const me = form;
+    const a = me.fresh ? await ask('Noch nicht hinzugefügt', 'Möchten Sie es hinzufügen?', [['Hinzufügen', 'yes', 'go'], ['Verwerfen', 'no'], ['Weiter bearbeiten', '']]) : await ask('Etwas stimmt noch nicht', me.unsaved(), [['Weiter bearbeiten', '', 'go'], ['Ohne diese Eingabe weiter', 'no']]); asking = false;
+    if (a === 'yes') return me.submit(true); if (a === 'no') { form = null; redraw(); return true; } return false;
   }
   function ask(title, text, choices) {
     return new Promise(done => { const d = el('dialog', { className: 'ed-ask' }, h2(title), text && p(text), el('div', { className: 'ed-row' }, choices.map(([t, v, c]) => btn(t, () => { d.returnValue = v ?? ''; d.close(d.returnValue); }, c ?? '')))); d.onclose = () => { d.remove(); done(d.returnValue); }; box.append(d); d.showModal(); });
@@ -115,25 +116,49 @@
     ui.main.replaceChildren(head, ...kids.flat(9).filter(Boolean));
   }
 
-  // One form for everything. fields: { k, label, type, en, long, max, req, hint, empty, options, draw }.
+  // One form for everything. fields: { k, label, type, en, long, max, req, hint, empty, options, draw, more }.
   // source: the first values. apply(part, values) writes them into a copy of the part. back: where to go afterwards.
-  function edit({ title, part, source, fields, apply, back: to, done, before, after, del, more, wide }) {
-    const v = clone(source), shown = {}, top = el('p', { className: 'ed-wrong', role: 'alert', hidden: true }), all = fields.filter(f => f.k).flatMap(f => f.en ? [f, { ...f, k: f.k + 'En', label: f.label, req: false, hint: '', empty: f.emptyEn ?? 'Leer: Gäste sehen den deutschen Text', foreign: true }] : [f]);
-    const me = form = { part, v, apply, dirty: false, submit };
-    const changed = () => { me.dirty = true; if (ui.ok) ui.ok.disabled = false; redraw(); };
+  // fresh: the words on the button that adds something new. Without it, every right entry is saved as it is typed.
+  function edit({ title, part, source, fields, apply, back: to, done, before, after, del, more, moreTitle, fresh }) {
+    const v = clone(source), good = clone(source), base = clone(data[part]), shown = {}, top = el('p', { className: 'ed-wrong', role: 'alert', hidden: true }), all = fields.filter(f => f.k).flatMap(f => f.en ? [f, { ...f, k: f.k + 'En', label: f.label, req: false, hint: '', empty: f.emptyEn ?? 'Leer: Gäste sehen den deutschen Text', foreign: true }] : [f]);
+    let timer, touched = false, saved = false, aimed = null; const note = el('p', { className: 'ed-saved', role: 'status' }), undoAll = btn('Rückgängig', () => { clearTimeout(timer); if (saved) put(part, PARTS[part](clone(base))); form = null; redraw(); render(true); }, 'plain', { hidden: true });
+    const me = form = { part, v, base, apply, fresh, submit, unsaved, aim, type };
+    const changed = () => { touched = true; redraw(); if (fresh) return; note.textContent = ''; undoAll.hidden = false; clearTimeout(timer); timer = setTimeout(keepIt, 500); };
     const wrong = (k, text) => { const s = shown[k]; if (!s) return; s.note.textContent = text; s.note.hidden = !text; s.input.setAttribute('aria-invalid', String(!!text)); };
     // Checks one field on its own, with everything else as it was, so the message can stand beside it.
     function check(f) {
       if (f.req && !String(v[f.k] ?? '').trim()) return f.type === 'date' ? 'Bitte wählen Sie ein Datum.' : 'Bitte füllen Sie dieses Feld aus.';
       const own = f.test?.(v); if (own) return own;
-      const d = clone(data[part]), one = { ...clone(source) }; for (const x of all) if (x.req && !one[x.k]) one[x.k] = v[x.k] || (x.type === 'date' ? '2027-02-01' : 'x'); one[f.k] = v[f.k];
+      const d = clone(base), one = { ...clone(source) }; for (const x of all) if (x.req && !one[x.k]) one[x.k] = v[x.k] || (x.type === 'date' ? '2027-02-01' : 'x'); one[f.k] = v[f.k];
       apply(d, one); const r = PARTS[part](d); return typeof r === 'string' ? r : '';
     }
+    // Saves everything that is right. Returns what is not, or ''. The whole form is one step for "Rückgängig".
+    function keepIt() {
+      clearTimeout(timer); timer = 0; if (!touched || form !== me) return ''; let bad = ''; const next = { ...clone(v) };
+      for (const f of all) { const text = f.draw ? '' : check(f); if (text) { bad ||= `${f.label}: ${text}`; next[f.k] = clone(good[f.k]); } else good[f.k] = clone(v[f.k]); }
+      const d = clone(base); apply(d, next); const clean = PARTS[part](d); top.textContent = typeof clean === 'string' ? clean : ''; top.hidden = typeof clean !== 'string';
+      if (typeof clean === 'string') return bad || clean;
+      if (!same(clean, data[part])) { if (!saved) remember(part, base); saved = true; put(part, clean); }
+      note.textContent = bad ? 'Noch nicht gespeichert' : 'Gespeichert'; return bad;
+    }
+    // Is there something that would be lost? Marks it, too.
+    function unsaved() { if (fresh) return touched; const bad = keepIt(); if (bad) for (const f of all) if (!f.draw) wrong(f.k, check(f)); return bad; }
     async function submit(stay) {
       let bad; for (const f of all) { const text = f.draw ? '' : check(f); wrong(f.k, text); if (text) bad ??= f.k; }
       if (bad) { const n = shown[bad].input; n.closest('details')?.setAttribute('open', ''); n.focus(); n.scrollIntoView({ block: 'center' }); return false; }
-      const text = commit(part, d => { apply(d, v); }, done ?? 'Übernommen.'); top.textContent = text; top.hidden = !text; if (text) { top.scrollIntoView({ block: 'center' }); return false; }
+      if (!fresh) { const text = keepIt(); if (text) { top.scrollIntoView({ block: 'center' }); return false; } if (saved) toast(done ?? 'Geändert.', true); }
+      else { const text = commit(part, d => { apply(d, v); }, done ?? 'Hinzugefügt.'); top.textContent = text; top.hidden = !text; if (text) { top.scrollIntoView({ block: 'center' }); return false; } }
       form = null; if (!stay) up(...to); return true;
+    }
+    // Pressed on the page: finds the field with this text and puts the cursor there. Returns true when the page shows exactly this field, so it can be typed there.
+    function aim(text) {
+      const flat = x => oneLine(x).replace(/\s+/g, ' ').trim(), t = flat(text), has = all.filter(f => shown[f.k] && !f.options), side = has.filter(f => lang === 'en' && f.en ? f.foreign : !f.foreign), exact = t && side.find(f => ['price', 'number', 'date', 'time'].includes(f.type) ? false : flat(v[f.k]) === t);
+      const f = exact || side.find(f => t && flat(v[f.k]) && (t.includes(flat(v[f.k])) || flat(v[f.k]).includes(t))) || side.find(f => !flat(v[f.k])) || side[0]; aimed = exact || null; if (!f) return false;
+      const n = shown[f.k].input; n.closest('details')?.setAttribute('open', ''); n.scrollIntoView({ block: 'nearest' }); if (!exact) n.focus({ preventScroll: true }); return !!exact;
+    }
+    function type(text) {
+      if (!aimed) return; const n = shown[aimed.k].input; if (text === null) { n.onchange(); return; }
+      n.value = (aimed.long ? text.replace(/\n$/, '') : text.replace(/\s*\n\s*/g, ' ')).replace(/\u00a0/g, ' ').slice(0, aimed.max || undefined); n.oninput();
     }
     const input = f => {
       if (f.draw) return f.draw(v, changed);
@@ -142,14 +167,15 @@
       n.value = v[f.k] ?? ''; if (f.empty && !f.options) n.placeholder = f.empty; n.name = f.k; n.autocomplete = 'off';
       const note = el('small', { className: 'ed-wrong', role: 'alert', hidden: true }); shown[f.k] = { input: n, note };
       n.oninput = () => { v[f.k] = f.type === 'number' && n.value !== '' ? Number(n.value) : n.value; if (!note.hidden) wrong(f.k, check(f)); f.watch?.(n.value); changed(); };
-      n.onchange = () => { if (n.value !== '') wrong(f.k, check(f)); };
+      n.onchange = () => { if (n.value !== '' || (touched && !fresh)) wrong(f.k, check(f)); if (!fresh) keepIt(); };
       return el('label', { className: 'ed-f' + (f.half ? ' half' : '') }, el('span', {}, f.label, !f.req && f.free && el('i', { textContent: ' (freiwillig)' })), f.type === 'price' ? el('span', { className: 'ed-chf' }, 'CHF', n) : n, note, f.hint && el('small', { textContent: f.hint }));
     };
-    const english = all.filter(f => f.foreign), missing = english.filter(f => v[f.k.slice(0, -2)] && !v[f.k]).length;
-    screen(title, to, before, el('form', { className: 'ed-form' + (wide ? ' wide' : ''), noValidate: true, onsubmit: e => { e.preventDefault(); submit(); } }, top, el('div', { className: 'ed-fields' }, all.filter(f => !f.foreign).map(input)), english.length ? el('details', { className: 'ed-en', open: english.length === 1 }, el('summary', {}, 'Auf Englisch', el('small', { textContent: missing ? 'Noch nicht übersetzt. Gäste sehen den deutschen Text.' : english.some(f => v[f.k]) ? 'Übersetzt' : 'Freiwillig' })), english.map(input)) : null, more?.(v, changed), after,
-      el('div', { className: 'ed-foot' }, ui.ok = el('button', { className: 'go', textContent: 'Übernehmen', disabled: true }), btn('Abbrechen', () => { form = null; redraw(); up(...to); }))), del && el('div', { className: 'ed-del' }, btn(del.text, async () => { form = null; const text = commit(part, d => { del.act(d); }, del.done); if (text) toast(text); up(...to); }, 'del')));
-    const start = shown[all.find(f => shown[f.k])?.k]?.input; if (start && !start.value && matchMedia('(pointer:fine)').matches) return start;
+    const english = all.filter(f => f.foreign), missing = english.filter(f => v[f.k.slice(0, -2)] && !v[f.k]).length, rest = all.filter(f => f.more);
+    screen(title, to, before, el('form', { className: 'ed-form', noValidate: true, onsubmit: e => { e.preventDefault(); submit(); } }, top, el('div', { className: 'ed-fields' }, all.filter(f => !f.foreign && !f.more).map(input)), rest.length ? el('details', { className: 'ed-en' }, el('summary', { textContent: moreTitle }), rest.map(input)) : null, english.length ? el('details', { className: 'ed-en', open: english.length === 1 || lang === 'en' }, el('summary', {}, 'Auf Englisch', el('small', { textContent: missing ? 'Noch nicht übersetzt. Gäste sehen den deutschen Text.' : english.some(f => v[f.k]) ? 'Übersetzt' : 'Freiwillig' })), english.map(input)) : null, more?.(v, changed), after,
+      el('div', { className: 'ed-foot' + (fresh ? ' fresh' : '') }, el('button', { className: 'go', textContent: fresh || 'Fertig' }), fresh ? btn('Abbrechen', () => { form = null; redraw(); up(...to); }) : [undoAll, note])), del && el('div', { className: 'ed-del' }, btn(del.text, async () => { clearTimeout(timer); form = null; if (saved) { undo.pop(); put(part, PARTS[part](clone(base))); } const text = commit(part, d => { del.act(d); }, del.done); if (text) toast(text); up(...to); }, 'del')));
+    const start = shown[all.find(f => shown[f.k])?.k]?.input; if (start && !start.value && !pressed && matchMedia('(pointer:fine)').matches) return start;
   }
+
 
   // ---- places that can be pressed in the page view, and where they lead
   function open(path) {
@@ -157,7 +183,7 @@
     if (a in PAGE_OF && ['og', 'eg', 'buffet'].includes(a)) return b === undefined ? ['karten', a] : b === '+' ? ['karten', a, 'neu'] : c === undefined ? ['karten', a, b] : ['karten', a, b, c === '+' ? 'neu' : c];
     if (a === 'events' || a === 'partners') return b === undefined || b === '' ? [a] : [a, b === '+' ? 'neu' : b];
     if (a === 'hours') return b ? /^\d/.test(b) ? ['zeiten', 'tag', b] : ['zeiten', b] : ['zeiten'];
-    if (a === 'rules') return ['reservationen']; if (a === 'texts' || a === 'words') return ['text', a, b];
+    if (a === 'rules') return ['regeln']; if (a === 'texts' || a === 'words') return ['text', a, b];
     if (a === 'photos') return c === '+' || c === undefined ? ['fotos'] : ['fotos', b, c];
     if (a === 'legal') return b === 'company' ? ['firma'] : b === 's' && c ? ['datenschutz', c === '+' ? 'neu' : c] : ['datenschutz'];
     return a === 'google' ? ['google', b] : ['start'];
@@ -218,16 +244,16 @@
   const BIG = () => ({ og: [`Grosses Bild ${floorName('og')}`, 'thai-viet', 'room-og.webp', 'Am besten quer, mindestens 2000 Pixel breit. Es erscheint auch beim Zoom vom Gebäude auf die Etage.'], eg: [`Grosses Bild ${floorName('eg')}`, 'tapas-streetfood', 'room-eg.webp', 'Am besten quer, mindestens 2000 Pixel breit. Es erscheint auch beim Zoom vom Gebäude auf die Etage.'], building: ['Gebäude am Computer', 'home', 'facade.webp', 'Quer, im Format 16 zu 10. Die Etagen liegen am besten am gleichen Ort wie jetzt, sonst passen die Knöpfe nicht. Mit einem eigenen Bild gehen die Lichter nicht mehr einzeln an.'], buildingPhone: ['Gebäude auf dem Handy', 'home', 'phone.webp', 'Hoch, im Format 13 zu 24. Die Etagen liegen am besten am gleichen Ort wie jetzt.'], share: ['Bild für geteilte Links', 'home', 'share.jpg', 'Dieses Bild erscheint, wenn jemand die Website zum Beispiel auf WhatsApp teilt. Quer, etwa 1200 mal 630 Pixel.'] });
 
   // ---- the screens
-  const ICON = { karten: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3', zeiten: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3.5 2', fotos: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M15.5 9h.01', events: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', kontakt: 'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', seiten: 'M4 5h16M4 10h16M4 15h10M4 20h7', mehr: 'M4 7h16M4 12h16M4 17h16' };
-  const MENU = [['start', 'Übersicht'], ['karten', 'Speisekarten'], ['zeiten', 'Öffnungszeiten'], ['fotos', 'Fotos'], ['events', 'Events'], ['kontakt', 'Kontakt'], ['seiten', 'Seiten und Texte'], ['mehr', 'Weiteres']];
+  const ICON = { karten: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3', zeiten: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3.5 2', fotos: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M15.5 9h.01', events: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', kontakt: 'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', regeln: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5', seiten: 'M4 5h16M4 10h16M4 15h10M4 20h7', mehr: 'M4 7h16M4 12h16M4 17h16' };
+  const MENU = [['start', 'Übersicht'], ['karten', 'Speisekarten'], ['zeiten', 'Öffnungszeiten'], ['fotos', 'Fotos'], ['events', 'Events'], ['kontakt', 'Kontakt'], ['seiten', 'Seiten und Texte'], ['regeln', 'Einstellungen'], ['mehr', 'Weiteres']];
   const HOME = { text: 'seiten', firma: 'mehr', datenschutz: 'mehr', google: 'mehr', partners: 'mehr', versionen: 'mehr', offen: 'start', pruefen: '' };
   const icon = k => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), d = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); d.setAttribute('d', ICON[k]); s.append(d); return s; };
   const todayText = () => FLOORS.some(k => known(data.hours[k])) ? (today() < data.rules.from ? `Ab ${dayText(data.rules.from)}` : FLOORS.map(k => `${floorName(k)}: ${spansText(spansOn(k, today()))}`).join(', ')) : 'Noch nicht eingetragen';
   const dishes = k => data[k].reduce((n, s) => n + s.items.length, 0);
   const SCREENS = {
     start() {
-      look('home'); const left = kit.openItems(drawn()), n = FLOORS.reduce((a, k) => a + dishes(k), 0), next = data.events.filter(e => e.date >= today()), SUB = { karten: n || dishes('buffet') ? `${count(n, 'Gericht', 'Gerichte')}, ${dishes('buffet')} am Buffet` : 'Noch keine Gerichte', zeiten: todayText(), fotos: count(data.photos.og.length + data.photos.eg.length, 'Foto', 'Fotos'), events: next[0] ? `${next[0].title}, ${dayText(next[0].date)}` : 'Kein Event geplant', kontakt: data.texts.phone || 'Telefon fehlt noch', seiten: 'Jeden Text auf der Website ändern', mehr: 'Partner, Google, Rechtliches, frühere Versionen' };
-      screen('Was möchten Sie ändern?', null, el('div', { className: 'ed-tiles' }, MENU.slice(1).map(([k, name]) => el('button', { type: 'button', onclick: () => go(k), className: k === 'mehr' ? 'last' : '' }, icon(k), el('b', { textContent: name }), el('small', { textContent: SUB[k] })))), left.length ? card('', el('div', { className: 'ed-split' }, p(`${count(left.length, 'Angabe fehlt', 'Angaben fehlen')} noch. Gäste sehen dort «folgt» oder ein Beispiel.`), btn('Ansehen', () => go('offen')))) : null);
+      look('home'); const left = kit.openItems(drawn()), n = FLOORS.reduce((a, k) => a + dishes(k), 0), next = data.events.filter(e => e.date >= today()), SUB = { karten: n || dishes('buffet') ? `${count(n, 'Gericht', 'Gerichte')}, ${dishes('buffet')} am Buffet` : 'Noch keine Gerichte', zeiten: todayText(), fotos: count(data.photos.og.length + data.photos.eg.length, 'Foto', 'Fotos'), events: next[0] ? `${next[0].title}, ${dayText(next[0].date)}` : 'Kein Event geplant', kontakt: data.texts.phone || 'Telefon fehlt noch', seiten: 'Jeden Text auf der Website ändern', regeln: 'Plätze und Regeln für Reservationen', mehr: 'Partner, Google, Rechtliches, frühere Versionen' };
+      screen('Was möchten Sie ändern?', null, el('div', { className: 'ed-tiles' }, MENU.slice(1).map(([k, name]) => el('button', { type: 'button', onclick: () => go(k) }, icon(k), el('b', { textContent: name }), el('small', { textContent: SUB[k] })))), left.length ? card('', el('div', { className: 'ed-split' }, p(`${count(left.length, 'Angabe fehlt', 'Angaben fehlen')} noch. Gäste sehen dort «folgt» oder ein Beispiel.`), btn('Ansehen', () => go('offen')))) : null);
     },
     offen() { const l = kit.openItems(drawn()); screen('Was noch fehlt', ['start'], l.length ? [p('Diese Angaben sehen Gäste noch als «folgt» oder als Beispiel.'), rows(l.map(([name, path]) => row(name, '', () => go(...open(path)))))] : p('Alles ist ausgefüllt.')); },
 
@@ -236,13 +262,13 @@
       const menu = data[k], buffet = k === 'buffet', where = PAGE_OF[k], back = ['karten', k], at = +s, sec = menu[at];
       if (s === undefined) return cards(k);
       if (s === 'neu' || (sec && i === undefined)) {
-        look(where, sec ? `${k}.${at}` : ''); return edit({ title: sec ? 'Abschnitt' : 'Neuer Abschnitt', part: k, source: sec ? { title: sec.title, titleEn: sec.titleEn } : { title: '', titleEn: '' }, back, done: sec ? 'Abschnitt übernommen.' : 'Abschnitt hinzugefügt.',
+        look(where, sec ? `${k}.${at}` : ''); return edit({ title: sec ? 'Abschnitt' : 'Neuer Abschnitt', part: k, source: sec ? { title: sec.title, titleEn: sec.titleEn } : { title: '', titleEn: '' }, back, fresh: !sec && 'Abschnitt hinzufügen', done: sec ? 'Abschnitt geändert.' : 'Abschnitt hinzugefügt.',
           fields: [{ k: 'title', label: 'Titel', max: 80, req: true, en: true }], apply: (d, v) => { if (sec) Object.assign(d[at], v); else d.push({ ...v, items: [] }); }, del: sec && menu.length > 1 && { text: sec.items.length ? `Abschnitt und ${count(sec.items.length, 'Gericht', 'Gerichte')} löschen` : 'Abschnitt löschen', act: d => d.splice(at, 1), done: 'Abschnitt gelöscht.' } });
       }
       if (s === 'liste') return many(k);
       if (!sec) return go(...back); const dish = sec.items[i], fresh = i === 'neu'; if (!dish && !fresh) return go(...back);
       look(where, fresh ? `${k}.${at}.${sec.items.length}` : `${k}.${at}.${i}`);
-      return edit({ title: fresh ? 'Neues Gericht' : dish.name, part: k, source: { ...(dish ?? { name: '', nameEn: '', price: '', text: '', textEn: '', info: '', infoEn: '' }), to: at }, fields: DISH(!buffet, menu), back, done: fresh ? 'Gericht hinzugefügt.' : 'Gericht übernommen.',
+      return edit({ title: fresh ? 'Neues Gericht' : dish.name, part: k, source: { ...(dish ?? { name: '', nameEn: '', price: '', text: '', textEn: '', info: '', infoEn: '' }), to: at }, fields: DISH(!buffet, menu), back, fresh: fresh && 'Gericht hinzufügen', done: fresh ? 'Gericht hinzugefügt.' : 'Gericht geändert.',
         apply: (d, { to, ...v }) => { const one = { ...v, price: buffet ? null : cleanPrice(v.price) }; if (fresh) d[to].items.push(one); else if (+to === at) d[at].items[i] = one; else { d[at].items.splice(i, 1); d[to].items.push(one); } },
         more: (v, changed) => toggle('Auf der Website zeigen', !v.off, on => { if (on) delete v.off; else v.off = true; changed(); }), del: !fresh && { text: 'Gericht löschen', act: d => d[at].items.splice(i, 1), done: 'Gericht gelöscht.' } });
     },
@@ -254,7 +280,7 @@
         FLOORS.map(k => card('', el('div', { className: 'ed-split' }, h2(floorName(k)), btn('Ändern', () => go('zeiten', k), '', { ariaLabel: `Zeiten ändern, ${floorName(k)}` })), known(data.hours[k]) ? el('dl', { className: 'ed-week' }, WEEK.map(([d, name]) => [el('dt', { textContent: name }), el('dd', { textContent: spansText(data.hours[k][d]).replaceAll(' und ', '\n'), className: data.hours[k][d]?.length ? '' : 'off' })])) : p('Noch nicht eingetragen. Gäste sehen «folgt».'))),
         card('Feiertage und besondere Tage', list.length ? rows(list.map(x => row(x.to === x.from ? `${dayText(x.from)}${holiday(x.from) ? `, ${holiday(x.from)}` : ''}` : `${dayText(x.from)} bis ${dayText(x.to)}`, specialText(x), () => go('zeiten', 'tag', x.from)))) : p('Noch nichts eingetragen. An allen Tagen gelten die normalen Zeiten.'), btn('Tag oder Ferien eintragen', () => go('zeiten', 'tag', 'neu'), 'wide'),
           next.length ? [el('h3', { textContent: 'Kommende Feiertage' }), p('Ohne Eintrag gelten die normalen Zeiten.'), el('ul', { className: 'ed-list ed-hol' }, next.map(([d, name]) => el('li', {}, el('span', {}, el('b', { textContent: name }), el('small', { textContent: dayText(d) })), btn('Geschlossen', () => { toastWrong(commit('hours', h => { (h.closed ??= []).push(d); }, `${name}: geschlossen.`)); render(true); }, '', { ariaLabel: `${name}: geschlossen` }), btn('Andere Zeiten', () => go('zeiten', 'tag', d), '', { ariaLabel: `${name}: andere Zeiten` }))))] : null),
-        rows(row('Zeiten des Buffets', `${data.texts.buffetDays}, ${data.texts.buffetHours}`, () => go('karten', 'buffet')), row('Plätze und Regeln für Reservationen', '', rules)));
+        rows(row('Zeiten des Buffets', `${data.texts.buffetDays}, ${data.texts.buffetHours}`, () => go('karten', 'buffet')), row('Einstellungen für Reservationen', 'Plätze pro Etage, Dauer, Gruppen', () => go('regeln'))));
     },
     fotos([k, n]) {
       const ph = data.photos, src = x => photo(x.id), alt = { k: 'alt', label: 'Was ist auf dem Foto?', max: 200, req: true, en: true, hint: 'Hilft blinden Gästen und Google.' }, rights = p('Verwenden Sie nur eigene Fotos oder solche mit Erlaubnis.', 'quiet');
@@ -276,12 +302,12 @@
       const list = data.events, e = list[n], floors = [['', 'Beide Etagen'], ['og', floorName('og')], ['eg', floorName('eg')]];
       if (n === undefined) { look('home', list.length ? 'events.0' : 'events.+'); const now = today(), one = (x, i) => row(x.title, [dayText(x.date), x.time && x.time + ' Uhr', x.floor && floorName(x.floor)].filter(Boolean).join(', '), () => go('events', i)), all = list.map((x, i) => [x, i]); const old = all.filter(([x]) => x.date < now); return screen('Events', ['start'], btn('Event hinzufügen', () => go('events', 'neu'), 'go wide'), rows(all.filter(([x]) => x.date >= now).map(x => one(...x))), old.length ? card('Vorbei, für Gäste nicht mehr sichtbar', rows(old.map(x => one(...x)))) : null, rows(row('Titel über den Events', data.texts.eventsTitle, () => go('text', 'texts', 'eventsTitle')))); }
       if (!e && n !== 'neu') return go('events'); look('home', e ? `events.${n}` : '');
-      edit({ title: e ? e.title : 'Neuer Event', part: 'events', source: e ?? { title: '', titleEn: '', date: '', time: '', floor: '', text: '', textEn: '' }, back: ['events'], done: e ? 'Event übernommen.' : 'Event hinzugefügt.', apply: (d, v) => { if (e) d[n] = v; else d.push(v); }, del: e && { text: 'Event löschen', act: d => d.splice(n, 1), done: 'Event gelöscht.' },
+      edit({ title: e ? e.title : 'Neuer Event', part: 'events', source: e ?? { title: '', titleEn: '', date: '', time: '', floor: '', text: '', textEn: '' }, back: ['events'], fresh: !e && 'Event hinzufügen', done: e ? 'Event geändert.' : 'Event hinzugefügt.', apply: (d, v) => { if (e) d[n] = v; else d.push(v); }, del: e && { text: 'Event löschen', act: d => d.splice(n, 1), done: 'Event gelöscht.' },
         fields: [{ k: 'title', label: 'Name', max: 120, req: true, en: true }, { k: 'date', label: 'Datum', type: 'date', req: true, half: true }, { k: 'time', label: 'Beginn', type: 'time', free: true, half: true }, { k: 'floor', label: 'Wo', options: floors }, { k: 'text', label: 'Kurze Beschreibung', max: 400, long: 3, en: true, free: true }] });
     },
     kontakt() {
       look('kontakt'); const f = k => ({ k, type: { phone: 'tel', email: 'email', instagram: 'url', facebook: 'url' }[k], label: TEXTS[k].name, max: TEXTS[k].max, req: TEXTS[k].need, hint: k === 'brand' ? TEXTS[k].hint : '', long: TEXTS[k].long ? 3 : 0, en: TEXTS[k].en, empty: { phone: '052 123 45 67', email: 'name@hyakai.ch', instagram: 'instagram.com/name', facebook: 'facebook.com/name' }[k], free: TEXTS[k].quiet }), keys = ['phone', 'email', 'instagram', 'facebook', 'street', 'city', 'place', 'brand', 'contactText'];
-      edit({ title: 'Kontakt', part: 'texts', source: Object.fromEntries(keys.flatMap(k => TEXTS[k].en ? [k, k + 'En'] : [k]).map(k => [k, data.texts[k] ?? ''])), fields: keys.map(f), apply: (d, v) => { Object.assign(d, v); }, back: ['start'], done: 'Kontakt übernommen.' });
+      edit({ title: 'Kontakt', part: 'texts', source: Object.fromEntries(keys.flatMap(k => TEXTS[k].en ? [k, k + 'En'] : [k]).map(k => [k, data.texts[k] ?? ''])), fields: keys.map(f), apply: (d, v) => { Object.assign(d, v); }, back: ['start'], done: 'Kontakt geändert.' });
     },
 
     // All texts: pages, then the texts of a page from top to bottom, then one text
@@ -292,32 +318,38 @@
         return screen('Seiten und Texte', ['start'], el('label', { className: 'ed-f' }, 'Text suchen', el('input', { type: 'search', placeholder: 'Zum Beispiel: Reservieren', oninput: e => find(e.target.value.trim()) })), hits, list);
       }
       const frame = id === 'rahmen'; if (!frame && !PAGES.some(x => x[0] === id)) return go('seiten'); look(frame ? 'home' : id);
-      const GO = { og: 'Speisekarte', eg: 'Speisekarte', buffet: 'Gerichte am Buffet', hours: 'Öffnungszeiten', rules: 'Plätze und Regeln', events: 'Events', partners: 'Partner', photos: 'Fotos und Bilder', legal: 'Firma und Datenschutz' }, HOMES = { og: ['karten', 'og'], eg: ['karten', 'eg'], buffet: ['karten', 'buffet'], hours: ['zeiten'], rules: ['reservationen'], events: ['events'], partners: ['partners'], photos: ['fotos'], legal: id === 'impressum' ? ['firma'] : ['datenschutz'] };
+      const GO = { og: 'Speisekarte', eg: 'Speisekarte', buffet: 'Gerichte am Buffet', hours: 'Öffnungszeiten', rules: 'Einstellungen für Reservationen', events: 'Events', partners: 'Partner', photos: 'Fotos und Bilder', legal: 'Firma und Datenschutz' }, HOMES = { og: ['karten', 'og'], eg: ['karten', 'eg'], buffet: ['karten', 'buffet'], hours: ['zeiten'], rules: ['regeln'], events: ['events'], partners: ['partners'], photos: ['fotos'], legal: id === 'impressum' ? ['firma'] : ['datenschutz'] };
       const marks = marksOn(frame ? 'home' : id), here = (frame ? marks.frame : marks.main), texts = here.filter(m => /^(texts|words)\./.test(m)), parts = [...new Set(here.map(m => m.split('.')[0]).filter(m => GO[m]))];
       const everywhere = new Set(PAGES.flatMap(([x]) => { const m = marksOn(x); return [...m.main, ...m.frame]; })), unseen = Object.entries(WORDS).filter(([k, w]) => (frame ? w.group === 'all' : w.page === id && w.group !== 'all') && !everywhere.has('words.' + k)).map(([k]) => 'words.' + k);
       screen(frame ? 'Oben und unten auf jeder Seite' : pageName(id), ['seiten'], parts.length ? card('Inhalte auf dieser Seite', rows(parts.map(k => row(GO[k], '', () => go(...HOMES[k]))))) : null, card('Texte, von oben nach unten', rows(texts.map(textRow))), unseen.length ? el('details', { className: 'ed-card' }, el('summary', { textContent: 'Texte für Google und Vorleseprogramme' }), rows(unseen.map(textRow))) : null);
     },
     text([a, k]) {
-      const path = `${a}.${k}`, f = a === 'texts' ? TEXTS[k] : WORDS[k]; if (!f) return go('seiten'); const to = pageOf(path); look(to, path); const from = history.state?.from, back = from && from[0] !== 'text' ? from : ['seiten', to];
+      const path = `${a}.${k}`, f = a === 'texts' ? TEXTS[k] : WORDS[k]; if (!f) return go('seiten'); const to = pressed || shows(path) ? page : pageOf(path); look(to, path); const from = history.state?.from, back = from && from[0] !== 'text' ? from : ['seiten', to];
       if (a === 'texts') return edit({ title: f.name, part: 'texts', source: { [k]: data.texts[k] ?? '', ...(f.en && { [k + 'En']: data.texts[k + 'En'] ?? '' }) }, fields: [{ k, label: 'Text', max: f.max, long: f.long ? 5 : 0, req: f.need, en: f.en, hint: f.hint, empty: f.quiet ? 'Leer: wird nicht gezeigt' : 'Leer: Gäste sehen «folgt»' }], apply: (d, v) => { Object.assign(d, v); }, back });
       const o = data.words, reset = o[k] !== f.de || o[k + 'En'] !== f.en;
       edit({ title: f.name ?? 'Beschriftung', part: 'words', source: { [k]: o[k] || f.de, [k + 'En']: o[k + 'En'] || f.en }, before: f.note ? p(f.note) : null, fields: [{ k, label: 'Text', max: f.long ? 3000 : 400, long: f.long ?? (f.de.length > 50 ? 4 : 0), en: true, req: true, hint: f.holes.length ? `${f.holes.map(h => `{${h}}`).join(', ')} füllt die Website selbst aus. Bitte so stehen lassen.` : 'Gilt überall, wo diese Beschriftung steht.' }], apply: (d, v) => { Object.assign(d, v); }, back, del: reset && { text: 'Ursprünglichen Text zurückholen', act: d => { d[k] = f.de; d[k + 'En'] = f.en; }, done: 'Der ursprüngliche Text ist zurück.' } });
     },
 
+    // Seats and booking rules. The few that matter first.
+    regeln() {
+      look('reservieren', 'rules'); const NUM = (k, label, hint, more) => { const [min, max, step, name, text] = RULES[k]; return { k, label: label ?? name, type: 'number', min, max, step, hint: hint ?? text, more, req: true, half: !more }; };
+      edit({ title: 'Einstellungen für Reservationen', part: 'rules', source: data.rules, back: ['start'], done: 'Einstellungen geändert.', apply: (d, v) => { Object.assign(d, v); }, before: p(own.includes('rules') ? 'Die neuen Werte gelten, sobald Sie veröffentlichen. Bestehende Reservationen bleiben.' : 'Das sind Beispielwerte. Bitte tragen Sie die richtigen Zahlen ein. Sie gelten, sobald Sie veröffentlichen.'), moreTitle: 'Weitere Einstellungen',
+        fields: [NUM('ogSeats', `Plätze ${floorName('og')}`), NUM('egSeats', `Plätze ${floorName('eg')}`), NUM('stayMinutes', 'So lange bleiben Gäste (Minuten)'), NUM('maxGuests'), { k: 'from', label: 'Erster Tag für Reservationen', type: 'date', req: true, half: true }, ...Object.keys(RULES).filter(k => !['ogSeats', 'egSeats', 'stayMinutes', 'maxGuests'].includes(k)).map(k => NUM(k, undefined, undefined, true))] });
+    },
     mehr() {
-      look('home'); screen('Weiteres', ['start'], rows(row('Plätze und Regeln für Reservationen', '', rules), row('Partner', data.partners.length ? count(data.partners.length, 'Partner', 'Partner') : 'Noch keine, der Bereich ist ausgeblendet', () => go('partners')), row('E-Mails an Gäste', 'Bestätigung und Stornierung', () => go('seiten', 'reservation')), row('Angaben zur Firma', data.legal.company || 'Fehlt noch', () => go('firma')), row('Datenschutz', data.legal.checked ? 'Geprüft' : 'Entwurf, noch nicht geprüft', () => go('datenschutz')), row('Texte für Google', 'Titel und Beschreibung in der Suche', () => go('google')), row('Frühere Versionen', 'Zu einem älteren Stand zurückgehen', () => go('versionen'))));
+      look('home'); screen('Weiteres', ['start'], rows(row('Partner', data.partners.length ? count(data.partners.length, 'Partner', 'Partner') : 'Noch keine, der Bereich ist ausgeblendet', () => go('partners')), row('E-Mails an Gäste', 'Bestätigung und Stornierung', () => go('seiten', 'reservation')), row('Angaben zur Firma', data.legal.company || 'Fehlt noch', () => go('firma')), row('Datenschutz', data.legal.checked ? 'Geprüft' : 'Entwurf, noch nicht geprüft', () => go('datenschutz')), row('Texte für Google', 'Titel und Beschreibung in der Suche', () => go('google')), row('Frühere Versionen', 'Zu einem älteren Stand zurückgehen', () => go('versionen'))));
     },
     partners([n]) {
       const list = data.partners, x = list[n]; if (n === undefined) { look('home', 'partners.' + (list.length ? 0 : '+')); return screen('Partner', ['mehr'], p('Ohne Partner ist der Bereich auf der Website ausgeblendet.'), btn('Partner hinzufügen', () => go('partners', 'neu'), 'go wide'), rows(list.map((q, i) => row(q.name, q.url, () => go('partners', i)))), rows(row('Titel über den Partnern', data.texts.partnersTitle, () => go('text', 'texts', 'partnersTitle')))); }
       if (!x && n !== 'neu') return go('partners'); const i = +n, move = to => { toastWrong(commit('partners', d => { d.splice(to, 0, ...d.splice(i, 1)); }, 'Partner verschoben.')); up('partners', to); }; look('home', x ? `partners.${n}` : '');
-      edit({ title: x ? x.name : 'Neuer Partner', part: 'partners', source: x ?? { name: '', text: '', textEn: '', url: '' }, back: ['partners'], done: x ? 'Partner übernommen.' : 'Partner hinzugefügt.', before: x && list.length > 1 ? el('div', { className: 'ed-row' }, btn('Nach oben', () => move(i - 1), '', { disabled: !i }), btn('Nach unten', () => move(i + 1), '', { disabled: i === list.length - 1 })) : null, apply: (d, v) => { if (x) d[n] = v; else d.push(v); }, del: x && { text: 'Partner löschen', act: d => d.splice(n, 1), done: 'Partner gelöscht.' }, fields: [{ k: 'name', label: 'Name', max: 120, req: true }, { k: 'text', label: 'Kurzer Text', max: 300, long: 3, en: true, free: true }, { k: 'url', label: 'Website', max: 300, empty: 'www.beispiel.ch', free: true }] });
+      edit({ title: x ? x.name : 'Neuer Partner', part: 'partners', source: x ?? { name: '', text: '', textEn: '', url: '' }, back: ['partners'], fresh: !x && 'Partner hinzufügen', done: x ? 'Partner geändert.' : 'Partner hinzugefügt.', before: x && list.length > 1 ? el('div', { className: 'ed-row' }, btn('Nach oben', () => move(i - 1), '', { disabled: !i }), btn('Nach unten', () => move(i + 1), '', { disabled: i === list.length - 1 })) : null, apply: (d, v) => { if (x) d[n] = v; else d.push(v); }, del: x && { text: 'Partner löschen', act: d => d.splice(n, 1), done: 'Partner gelöscht.' }, fields: [{ k: 'name', label: 'Name', max: 120, req: true }, { k: 'text', label: 'Kurzer Text', max: 300, long: 3, en: true, free: true }, { k: 'url', label: 'Website', max: 300, empty: 'www.beispiel.ch', free: true }] });
     },
-    firma() { look('impressum', 'legal.company'); edit({ title: 'Angaben zur Firma', part: 'legal', source: Object.fromEntries(Object.keys(COMPANY).map(k => [k, data.legal[k]])), fields: Object.entries(COMPANY).map(([k, label]) => ({ k, label, max: 300, long: k === 'address' ? 2 : 0, empty: k === 'uid' ? 'CHE-123.456.789' : 'Leer: Gäste sehen «folgt»' })), apply: (d, v) => { Object.assign(d, v); }, back: ['mehr'], done: 'Angaben übernommen.' }); },
+    firma() { look('impressum', 'legal.company'); edit({ title: 'Angaben zur Firma', part: 'legal', source: Object.fromEntries(Object.keys(COMPANY).map(k => [k, data.legal[k]])), fields: Object.entries(COMPANY).map(([k, label]) => ({ k, label, max: 300, long: k === 'address' ? 2 : 0, empty: k === 'uid' ? 'CHE-123.456.789' : 'Leer: Gäste sehen «folgt»' })), apply: (d, v) => { Object.assign(d, v); }, back: ['mehr'], done: 'Angaben geändert.' }); },
     datenschutz([n]) {
       const l = data.legal, s = l.sections[n]; look('datenschutz', s ? `legal.s.${n}` : 'legal.checked');
       if (n === undefined) return screen('Datenschutz', ['mehr'], p('Lassen Sie den Text prüfen, bevor die Website für Gäste offen ist.'), card('', toggle('Der Text ist geprüft', l.checked, on => { toastWrong(commit('legal', d => { d.checked = on; }, on ? 'Der Hinweis «Entwurf» verschwindet.' : 'Der Hinweis «Entwurf» ist wieder da.')); render(true); })), rows(l.sections.map((x, i) => row(x.title, x.text ? oneLine(x.text).slice(0, 80) : '', () => go('datenschutz', i), x.text ? '' : 'Text fehlt'))), btn('Abschnitt hinzufügen', () => go('datenschutz', 'neu'), 'wide'));
       if (!s && n !== 'neu') return go('datenschutz');
-      edit({ title: s ? s.title : 'Neuer Abschnitt', part: 'legal', source: s ?? { title: '', titleEn: '', text: '', textEn: '' }, fields: [{ k: 'title', label: 'Titel', max: 120, req: true, en: true }, { k: 'text', label: 'Text', max: 5000, long: 9, en: true }], apply: (d, v) => { if (s) d.sections[n] = v; else d.sections.push(v); }, back: ['datenschutz'], del: s && { text: 'Abschnitt löschen', act: d => d.sections.splice(n, 1), done: 'Abschnitt gelöscht.' } });
+      edit({ title: s ? s.title : 'Neuer Abschnitt', part: 'legal', source: s ?? { title: '', titleEn: '', text: '', textEn: '' }, fields: [{ k: 'title', label: 'Titel', max: 120, req: true, en: true }, { k: 'text', label: 'Text', max: 5000, long: 9, en: true }], apply: (d, v) => { if (s) d.sections[n] = v; else d.sections.push(v); }, back: ['datenschutz'], fresh: !s && 'Abschnitt hinzufügen', del: s && { text: 'Abschnitt löschen', act: d => d.sections.splice(n, 1), done: 'Abschnitt gelöscht.' } });
     },
     google([k]) {
       const slug = { og: 'thai-viet', eg: 'tapas-streetfood' }, title = x => pageName(slug[x] ?? x); if (!k) { look('home'); return screen('Texte für Google', ['mehr'], p('So erscheinen die Seiten in der Google-Suche. Was Sie nicht ausfüllen, schreibt die Website selbst.'), rows(PAGES.map(([x]) => { const g = { 'thai-viet': 'og', 'tapas-streetfood': 'eg' }[x] ?? x, o = data.google[g]; return row(pageName(x), o?.title || o?.text ? 'Eigener Text' : '', () => go('google', g)); }))); }
@@ -360,12 +392,12 @@
     const buffet = k === 'buffet', menu = data[k]; look(PAGE_OF[k]);
     const read = v => v.split('\n').map(l => l.split(/[;\t]/).map(x => x.trim())).filter(l => l.some(Boolean)).map(([name, a = '', ...rest]) => buffet ? { name, price: null, text: [a, ...rest].filter(Boolean).join(', ') } : { name, price: cleanPrice(a), text: rest.filter(Boolean).join(', ') });
     const out = el('div', { className: 'ed-read', role: 'status' }), show = v => { const l = read(v); out.replaceChildren(...(l.length ? [p(`${count(l.length, 'Gericht', 'Gerichte')} erkannt:`), el('ul', { className: 'ed-diff' }, l.map(d => { const bad = PARTS[k]([{ title: 'x', items: [d] }]); return el('li', { className: typeof bad === 'string' ? 'bad' : '' }, el('b', { textContent: d.name || 'Ohne Namen' }), el('span', { textContent: typeof bad === 'string' ? bad.replace('In «x»', 'Hier') : [d.price && 'CHF ' + Number(d.price).toFixed(2), d.text].filter(Boolean).join(', ') })); }))] : [])); };
-    edit({ title: 'Mehrere Gerichte einfügen', part: k, source: { to: 0, list: '' }, back: ['karten', k], done: 'Gerichte hinzugefügt.', before: p(buffet ? 'Ein Gericht pro Zeile: Name; Beschreibung. Sie können auch Zeilen aus Excel einfügen.' : 'Ein Gericht pro Zeile: Name; Preis; Beschreibung. Sie können auch Zeilen aus Excel einfügen.'),
+    edit({ title: 'Mehrere Gerichte einfügen', part: k, source: { to: 0, list: '' }, back: ['karten', k], fresh: 'Gerichte hinzufügen', done: 'Gerichte hinzugefügt.', before: p(buffet ? 'Ein Gericht pro Zeile: Name; Beschreibung. Sie können auch Zeilen aus Excel einfügen.' : 'Ein Gericht pro Zeile: Name; Preis; Beschreibung. Sie können auch Zeilen aus Excel einfügen.'),
       fields: [{ k: 'to', label: 'In den Abschnitt', options: menu.map((s, n) => [n, s.title]) }, { k: 'list', label: 'Gerichte', long: 8, req: true, watch: show, empty: buffet ? 'Beispielgericht; kurze Beschreibung' : 'Beispielgericht; 18.50; kurze Beschreibung' }], apply: (d, v) => { const l = read(v.list); if (v.list !== 'x') d[v.to].items.push(...l); }, after: out });
   }
   function week(k) {
     look('kontakt', 'hours'); const other = k === 'og' ? 'eg' : 'og';
-    edit({ title: `Zeiten ${floorName(k)}`, part: 'hours', source: Object.fromEntries(WEEK.map(([d]) => [d, data.hours[k]?.[d] ?? []])), back: ['zeiten'], done: 'Öffnungszeiten übernommen.', apply: (d, v) => { d[k] = clone(v); }, fields: [{ k: 'week', draw: (v, changed) => {
+    edit({ title: `Zeiten ${floorName(k)}`, part: 'hours', source: Object.fromEntries(WEEK.map(([d]) => [d, data.hours[k]?.[d] ?? []])), back: ['zeiten'], done: 'Öffnungszeiten geändert.', apply: (d, v) => { d[k] = clone(v); }, fields: [{ k: 'week', draw: (v, changed) => {
       const days = WEEK.map(([d, name], n) => { const w = dayTimes(name, () => v[d], l => { v[d] = l; changed(); }, () => WEEK.slice(0, n).map(x => v[x[0]]).findLast(l => l.length && !timesWrong(l)));
         // The same times for other days, with one press each.
         w.extra = () => el('details', { className: 'ed-copy' }, el('summary', { textContent: 'Gleiche Zeiten auch für' }), el('div', { className: 'ed-row' }, WEEK.map(([x, text], i) => x === d ? null : btn(text, e => { v[x] = clone(v[d]); changed(); days[i].draw(); e.target.ariaPressed = 'true'; }, '', { ariaPressed: String(same(v[x], v[d])) })))); return w; });
@@ -375,7 +407,7 @@
   function special(d) {
     look('kontakt', 'hours'); const old = specialDays().find(x => d >= x.from && d <= x.to), from = old?.from ?? (d === 'neu' ? '' : d), usual = (k, day) => clone(data.hours[k]?.[dayKey(day)] ?? []);
     const source = { from, to: old && old.to !== old.from ? old.to : '', closed: old ? !!old.closed : d === 'neu', og: old?.og ?? (from ? usual('og', from) : []), eg: old?.eg ?? (from ? usual('eg', from) : []) };
-    edit({ title: old ? (old.to === old.from ? dayText(old.from) : 'Ferien') : from ? holiday(from) ?? dayText(from) : 'Tag oder Ferien eintragen', part: 'hours', source, back: ['zeiten'], done: 'Eingetragen.',
+    edit({ title: old ? (old.to === old.from ? dayText(old.from) : 'Ferien') : from ? holiday(from) ?? dayText(from) : 'Tag oder Ferien eintragen', part: 'hours', source, back: ['zeiten'], fresh: !old && 'Eintragen', done: old ? 'Geändert.' : 'Eingetragen.',
       fields: [{ k: 'from', label: 'Datum', type: 'date', req: true, half: true }, { k: 'to', label: 'Bis und mit', type: 'date', free: true, half: true, test: v => v.to && v.from && v.to < v.from ? 'Das Ende liegt vor dem Beginn.' : '', hint: 'Nur bei mehreren Tagen, zum Beispiel Ferien.' }, { k: 'closed', draw: (v, changed) => {
         const wrap = el('fieldset', { className: 'ed-choice' }), draw = () => { const opt = (on, text) => { const r = el('input', { type: 'radio', name: 'closed', checked: v.closed === on, onchange: () => { v.closed = on; if (!on && !v.og.length && !v.eg.length && v.from) for (const k of FLOORS) v[k] = usual(k, v.from); changed(); draw(); wrap.querySelector(`input:checked`).focus(); } }); return el('label', {}, r, text); };
           wrap.replaceChildren(el('legend', { textContent: 'Was gilt an diesem Tag?' }), opt(true, 'Ganz geschlossen'), opt(false, 'Andere Zeiten, oder nur eine Etage offen'), ...(v.closed ? [] : FLOORS.map(k => { const w = dayTimes(floorName(k), () => v[k], l => { v[k] = l; changed(); }); w.draw(); return w; }))); };
@@ -395,10 +427,18 @@
       ui.main.querySelector('h1').focus();
     } catch (e) { button.disabled = false; if (e.code === 'anmelden') return login(); if (e.code === 'version') { await reload(); return ask('Jemand anderes hat gleichzeitig etwas geändert', 'Bitte prüfen Sie die Liste noch einmal und veröffentlichen Sie dann.', [['Verstanden', null, 'go']]); } toast(e.message); }
   }
+  // Pressed in the page view: the right form opens. A text that stands there as it is can be typed over right on the page.
+  async function press({ edit: path, text }) {
+    let to = open(device === 'phone' ? path.replace('photos.building.', 'photos.buildingPhone.') : path); if (path === 'hours' && FLOORS.includes(PAGES.find(x => x[0] === page)[1])) to = ['zeiten', PAGES.find(x => x[0] === page)[1]];
+    const small = box.classList.contains('see'), again = form && same(route.map(String), to.map(String)); pressed = true;
+    try { if (again) { chosen = path; send({ select: path }); } else if (!await go(...to)) return; } finally { pressed = false; }
+    if (small) { fromView = true; full(false); }
+    if (form?.aim(text ?? '') && !small) send({ type: true });
+  }
   let borrowed = false; // the page view was switched for a picture of the building; it goes back afterwards
   function render(stay) {
     if (borrowed) { borrowed = false; device = 'phone'; ui.device.draw(); fit(); }
-    form = null; ui.ok = null; const at = ui.main.scrollTop, [name, ...rest] = route.length ? route : ['start'], focus = stay && document.activeElement?.ariaLabel;
+    form = null; const at = ui.main.scrollTop, [name, ...rest] = route.length ? route : ['start'], focus = stay && document.activeElement?.ariaLabel;
     const input = (SCREENS[name] ?? SCREENS.start)(rest); const home = name in HOME ? HOME[name] : name; ui.nav.querySelectorAll('button').forEach(b => { if (b.dataset.to === home) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     status(); box.classList.toggle('form', !!form); box.classList.toggle('home', name === 'start');
     if (stay) { ui.main.scrollTop = at; if (focus) [...ui.main.querySelectorAll('[aria-label]')].find(x => x.ariaLabel === focus && !x.disabled)?.focus({ preventScroll: true }); } else { ui.main.scrollTop = 0; (input instanceof Element ? input : ui.main.querySelector('h1')).focus({ preventScroll: true }); }
@@ -412,22 +452,23 @@
     ui.lang = pair('Sprache der Vorschau', [['de', 'DE', 'Deutsch'], ['en', 'EN', 'Englisch']], () => lang, v => { lang = v; load(); });
     ui.device = pair('Ansicht', [['phone', 'Handy'], ['wide', 'Computer']], () => device, v => { device = v; fit(); });
     ui.bar = el('div', { className: 'ed-bar' }, ui.state, btn('Vorschau', () => full(true), 'ed-look'), ui.go); ui.view.append(ui.frame);
-    box.append(el('div', { className: 'ed-body' }, ui.nav, ui.main, el('div', { className: 'ed-see', role: 'region', ariaLabel: 'Vorschau' }, el('div', { className: 'ed-seebar' }, ui.shut, ui.page, ui.lang, ui.device), p('Drücken Sie auf das, was Sie ändern möchten.', 'ed-tip'), ui.view)), ui.toast, ui.bar);
+    box.append(el('div', { className: 'ed-body' }, ui.nav, ui.main, el('div', { className: 'ed-see', role: 'region', ariaLabel: 'Vorschau' }, el('div', { className: 'ed-seebar' }, ui.shut, ui.page, ui.lang, ui.device), p('Drücken Sie auf einen Text und schreiben Sie direkt auf der Seite.', 'ed-tip'), ui.view)), ui.toast, ui.bar);
     new ResizeObserver(fit).observe(ui.view);
     addEventListener('message', e => {
       if (e.source !== ui.frame.contentWindow || e.data?.hyakai !== 'frame') return; const m = e.data;
       if (m.ready) { ready = true; draw(); send({ select: chosen, show: !!chosen }); }
-      else if (m.edit) { const to = open(device === 'phone' ? m.edit.replace('photos.building.', 'photos.buildingPhone.') : m.edit); go(...to).then(ok => { if (ok) full(false); }); }
+      else if (m.edit) press(m);
+      else if (m.typed !== undefined) form?.type(m.typed); else if (m.typedEnd) form?.type(null);
       else if (m.page && PAGES.some(x => x[0] === m.page.split('?')[0])) { chosen = ''; page = m.page.split('?')[0]; load(); } else if (m.lang) { lang = m.lang; ui.lang.draw(); load(); }
     });
     addEventListener('popstate', async e => {
-      const to = e.state?.editor; if (!to || box.closest('[hidden]')) return;
-      if (form?.dirty) { history.pushState({ editor: route, from: to }, ''); if (!await leave()) return; history.replaceState({ editor: to }, ''); }
+      const to = e.state?.editor; if (!to || box.closest('[hidden]')) return; fromView &&= false;
+      if (form?.unsaved()) { history.pushState({ editor: route, from: to }, ''); if (!await leave()) return; history.replaceState({ editor: to }, ''); }
       route = to; keep(to); full(false); render(); ui.main.scrollTop = places[JSON.stringify(to)] ?? 0;
     });
     addEventListener('keydown', e => { if (e.key === 'Escape' && box.classList.contains('see')) full(false); });
     addEventListener('online', () => { if (dirty.size) save(); });
-    addEventListener('beforeunload', e => { if (!preview && (dirty.size || form?.dirty)) e.preventDefault(); });
+    addEventListener('beforeunload', e => { if (!preview && (form?.unsaved() || dirty.size)) e.preventDefault(); });
     const out = document.getElementById('staff-out'); if (out) out.onclick = async () => { if (!await leave() || !await save()) return; try { await api('POST', '/api/team/logout', {}); } catch { /* the login page shows it */ } location.href = box.dataset.team; };
   }
   async function start() {

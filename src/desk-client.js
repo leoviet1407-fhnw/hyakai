@@ -7,17 +7,12 @@
     close: ['Schliessen', 'Close'], edit: ['Ändern', 'Change'], cancel: ['Stornieren', 'Cancel reservation'], cancelSure: ['Wirklich stornieren?', 'Really cancel?'], cancelMail: ['Der Gast bekommt eine E-Mail.', 'The guest gets an email.'], cancelCall: ['Der Gast hat keine E-Mail angegeben. Bitte rufen Sie an.', 'The guest gave no email address. Please call.'], keep: ['Behalten', 'Keep it'], cancelled: ['Storniert', 'Cancelled'], isCancelled: ['{name}: storniert.', '{name}: cancelled.'], back: ['Doch nicht storniert', 'Undo the cancellation'],
     wish: ['Wunsch des Gastes', 'Guest\'s request'], note: ['Notiz', 'Note'], source: ['Eingetragen {when}, {how}', 'Added {when}, {how}'], q_online: ['online', 'online'], q_team: ['vom Team', 'by the team'], english: ['Gast spricht Englisch', 'Guest speaks English'],
     newTitle: ['Neue Reservation', 'New reservation'], editTitle: ['Reservation ändern', 'Change reservation'], floor: ['Etage', 'Floor'], time: ['Zeit', 'Time'], people: ['Personen', 'Guests'], less: ['Weniger', 'Fewer'], moreP: ['Mehr', 'More'],
-    name: ['Name', 'Name'], phone: ['Telefon', 'Phone'], email: ['E-Mail (freiwillig)', 'Email (optional)'], noteOpt: ['Notiz (freiwillig)', 'Note (optional)'], lang: ['Sprache für E-Mails', 'Language for emails'], sendNew: ['Bestätigung per E-Mail senden', 'Send a confirmation by email'], sendEdit: ['Änderung per E-Mail senden', 'Send the change by email'], save: ['Speichern', 'Save'], saved: ['Gespeichert.', 'Saved.'], anyway: ['Trotzdem speichern', 'Save anyway'], done: ['{name}, {t}, {p}: gespeichert.', '{name}, {t}, {p}: saved.'],
+    name: ['Name', 'Name'], phone: ['Telefon', 'Phone'], email: ['E-Mail (freiwillig)', 'Email (optional)'], noteOpt: ['Notiz (freiwillig)', 'Note (optional)'], lang: ['Sprache für E-Mails', 'Language for emails'], sendNew: ['Bestätigung per E-Mail senden', 'Send a confirmation by email'], sendEdit: ['Änderung per E-Mail senden', 'Send the change by email'], save: ['Speichern', 'Save'], anyway: ['Trotzdem speichern', 'Save anyway'], done: ['{name}, {t}, {p}: gespeichert.', '{name}, {t}, {p}: saved.'],
     w_zu: ['Um diese Zeit ist die Etage geschlossen.', 'The floor is closed at this time.'], w_voll: ['Um diese Zeit ist die Etage voll.', 'The floor is full at this time.'],
     e_version: ['Jemand anderes hat das inzwischen geändert. Bitte schliessen Sie das Fenster und öffnen Sie es neu.', 'Someone else has changed this in the meantime. Please close this and open it again.'], e_name: ['Bitte geben Sie einen Namen an.', 'Please enter a name.'], e_email: ['Bitte prüfen Sie die E-Mail-Adresse.', 'Please check the email address.'], e_passwort: ['Das Passwort stimmt nicht.', 'The password is wrong.'], e_datum: ['Bitte prüfen Sie das Datum.', 'Please check the date.'], e_zeit: ['Bitte prüfen Sie die Zeit.', 'Please check the time.'], e_personen: ['Bitte geben Sie die Personenzahl an.', 'Please enter the number of guests.'], 'e_zu-viele': ['Zu viele Versuche. Bitte warten Sie ein paar Minuten.', 'Too many attempts. Please wait a few minutes.'], e_anmelden: ['Bitte melden Sie sich an.', 'Please log in.'], e_server: ['Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.', 'That did not work. Please try again.'],
     offline: ['Keine Verbindung. Sie sehen den Stand von {t}.', 'No connection. This is the state at {t}.'], offlineNow: ['Keine Verbindung. Bitte versuchen Sie es noch einmal.', 'No connection. Please try again.'], show: ['Ansehen', 'Show'], newOnline: ['Neue Reservation: {name}, {t}, {p}', 'New reservation: {name}, {t}, {p}'],
     findAsk: ['Name, Telefon oder E-Mail', 'Name, phone or email'], findNone: ['Nichts gefunden.', 'Nothing found.'], asksTitle: ['Gruppenanfragen', 'Group requests'], asksNone: ['Keine offenen Anfragen.', 'No open requests.'], closeAsk: ['Erledigt', 'Done'], anyFloor: ['Etage offen', 'Any floor'],
     blockTitle: ['Online-Reservationen sperren', 'Block online reservations'], blockHint: ['Gäste können in dieser Zeit nicht online reservieren. Das Team kann weiter eintragen, und bestehende Reservationen bleiben.', 'Guests cannot book online for this time. The team can still add guests, and existing reservations stay.'], allDay: ['Ganzer Tag', 'Whole day'], from: ['Von', 'From'], to: ['Bis', 'To'], reason: ['Grund (nur fürs Team)', 'Reason (team only)'], doBlock: ['Sperren', 'Block'], unblock: ['Wieder öffnen', 'Open again'], bothFloors: ['Beide Etagen', 'Both floors'],
-    firstDay: ['Erster Tag für Reservationen', 'First day for reservations'], backTo: ['Zurück zu den Reservationen', 'Back to reservations'], seats: ['{f}: Plätze', '{f}: seats'], seatsHint: ['So viele Gäste haben gleichzeitig Platz.', 'How many guests fit at the same time.'],
-  };
-  const RULES = { // name and hint; the limits are checked on the server (rules.js)
-    maxGuests: ['Grösste Gruppe online (Personen)', 'Largest group online (guests)', 'Grössere Gruppen schicken eine Anfrage.', 'Larger groups send a request.'], stayMinutes: ['Gäste bleiben (Minuten)', 'Guests stay for (minutes)', 'Danach sind ihre Plätze wieder frei. In Schritten von 15.', 'After that their seats are free again. In steps of 15.'], lastStartBeforeClose: ['Letzte Reservation (Minuten vor Schluss)', 'Last reservation (minutes before closing)', 'In Schritten von 15.', 'In steps of 15.'],
-    leadMinutes: ['Online bis (Minuten vorher)', 'Online until (minutes before)', 'So kurzfristig geht es online noch.', 'How late guests can still book online.'], daysAhead: ['Online ab (Tage im Voraus)', 'Online from (days ahead)', '', ''], cancelHours: ['Stornieren bis (Stunden vorher)', 'Cancel until (hours before)', 'Bis dann können Gäste selbst stornieren.', 'Until then guests can cancel themselves.'], remindDays: ['Erinnerung per E-Mail (Tage vorher)', 'Email reminder (days before)', '0: keine Erinnerung.', '0: no reminder.'], keepMonths: ['Alte Reservationen löschen nach (Monaten)', 'Delete old reservations after (months)', 'Name, Kontakt und Notizen werden gelöscht.', 'Names, contacts and notes are deleted.'],
   };
   const FLOORS = ['og', 'eg'], store = { get: k => { try { return localStorage.getItem('desk-' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('desk-' + k, v); } catch { /* private mode */ } } };
   let en = (store.get('lang') ?? document.documentElement.lang) === 'en';
@@ -37,7 +32,7 @@
   async function api(m, p, b) {
     let r, d; try { r = await send(m, p, b); d = await r.json(); } catch { throw Object.assign(new Error(t('offlineNow')), { code: 'offline' }); }
     if (r.ok) return d;
-    if (d.code === 'anmelden') { $('d-app').hidden = $('d-set').hidden = true; $('d-login').hidden = false; $('d-sheet').close(); }
+    if (d.code === 'anmelden') { $('d-app').hidden = true; $('d-login').hidden = false; $('d-sheet').close(); }
     throw Object.assign(new Error(WORDS['e_' + d.code] ? t('e_' + d.code) : d.warnungen ? d.warnungen.map(w => t('w_' + w)).join(' ') : d.fehler), { code: d.code });
   }
   let toastTimer;
@@ -55,7 +50,7 @@
       if (mine !== turn) return;
       const fresh = seen?.day === asked ? d.reservationen.filter(r => r.quelle === 'online' && on(r) && !seen.ids.has(r.id)) : [];
       seen = { day: asked, ids: new Set(d.reservationen.map(r => r.id)) }; data = d;
-      $('d-login').hidden = true; if ($('d-set').hidden) $('d-app').hidden = false; $('d-off').hidden = true;
+      $('d-login').hidden = true; $('d-app').hidden = false; $('d-off').hidden = true;
       if (fresh.length) { const r = fresh[0]; toast(t('newOnline', { name: r.name, t: r.zeit, p: P(r.personen) }), t('show'), () => detail(r)); }
       draw();
     } catch (e) {
@@ -149,16 +144,8 @@
       el('form', { className: 'f', onsubmit: e => { e.preventDefault(); act('/api/team/sperre', { datum: day, etage: fl.value, grund: why.value, ...(!all.checked && { von: a.value, bis: b.value }) }); } }, wrap(t('floor'), fl, 'wide'), el('label', { className: 'tick wide' }, all, t('allDay')), A, B, wrap(t('reason'), why, 'wide'), err, el('div', { className: 'wide' }, el('button', { className: 'btn' }, t('doBlock')))));
   }
 
-  // ---- settings
-  async function settings() {
-    let s; try { s = await api('GET', '/api/team/regeln'); } catch (e) { return toast(e.message); }
-    const r = s.regeln, box = $('d-set'), say = el('p', { className: 'lab wide', role: 'status' }), leave = () => { box.hidden = true; $('d-app').hidden = false; if (location.hash) history.replaceState(null, '', location.pathname); load(); };
-    const field = (key, name, hint) => { const n = wrap(name, el('input', { type: 'number', min: 0, value: r[key], onchange: e => { r[key] = e.target.value; } })); if (hint) n.append(el('small', {}, hint)); return n; };
-    const save = async e => { e.preventDefault(); say.textContent = ''; try { s.stand = (await api('POST', '/api/team/regeln', { regeln: r, stand: s.stand })).stand; say.textContent = t('saved'); } catch (x) { say.textContent = x.message; } };
-    box.replaceChildren(btn(t('backTo'), leave, 'plain'), el('h1', {}, t('rules')), el('form', { className: 'rules', noValidate: true, onsubmit: save }, FLOORS.map(k => field(k + 'Seats', t('seats', { f: data.etagen[k].name }), t('seatsHint'))),
-      Object.entries(RULES).map(([k, x]) => field(k, x[en ? 1 : 0], x[en ? 3 : 2])), wrap(t('firstDay'), el('input', { type: 'date', value: r.from, onchange: e => { r.from = e.target.value; } })), say, el('div', { className: 'wide' }, el('button', { className: 'btn' }, t('save')))));
-    $('d-app').hidden = true; box.hidden = false; scrollTo(0, 0);
-  }
+  // Seats and booking rules are changed in the website editor. It opens at the screen it was left at, so that is set here.
+  function settings() { try { sessionStorage.setItem('hyakai-editor', '["regeln"]'); } catch { /* opens at the overview then */ } const link = document.querySelector('.staff-nav a[href*="karte"]'); if (link) location.assign(link.href); }
 
   $('d-back').onclick = () => go(plus(day, -1)); $('d-next').onclick = () => go(plus(day, 1)); $('d-today').onclick = () => go(data.jetzt.day); $('d-date').onchange = e => { if (e.target.value) go(e.target.value); };
   $('d-add').onclick = () => form(null); $('d-find').onclick = find; $('d-asks').onclick = asks; $('d-stop').onclick = block; $('d-rules').onclick = settings; $('d-lang').onclick = () => { en = !en; store.set('lang', en ? 'en' : 'de'); draw(); };
