@@ -1,22 +1,23 @@
 {
-  "_note": "BEISPIELWERTE. Hours, seats and rules below are placeholders until they are confirmed. Then set placeholder to false.",
+  "_note": "Confirmed on 2026-12-28: hours, no limit of seats for now (seats 0), largest group, cancelling at any time. The other rules, such as stayMinutes, are placeholders until they are confirmed. Then set placeholder to false.",
   "placeholder": true,
+  "hoursConfirmed": true,
   "stayMinutes": 120,
   "lastStartBeforeClose": 90,
   "stepMinutes": 15,
-  "maxGuests": 6,
+  "maxGuests": 8,
   "leadMinutes": 60,
   "daysAhead": 90,
-  "cancelHours": 3,
+  "cancelHours": 0,
   "closedDays": [],
   "floors": {
     "og": {
-      "hours": { "mo": [["11:30", "14:00"], ["17:30", "22:00"]], "di": [["11:30", "14:00"], ["17:30", "22:00"]], "mi": [["11:30", "14:00"], ["17:30", "22:00"]], "do": [["11:30", "14:00"], ["17:30", "22:00"]], "fr": [["11:30", "14:00"], ["17:30", "22:00"]], "sa": [["11:30", "22:00"]], "so": [] },
-      "seats": 18
+      "hours": { "mo": [["11:30", "22:00"]], "di": [["11:30", "22:00"]], "mi": [["11:30", "22:00"]], "do": [["11:30", "22:00"]], "fr": [["11:30", "22:00"]], "sa": [["11:30", "22:00"]], "so": [["12:00", "21:00"]] },
+      "seats": 0
     },
     "eg": {
-      "hours": { "mo": [["17:00", "22:00"]], "di": [["17:00", "22:00"]], "mi": [["17:00", "22:00"]], "do": [["17:00", "22:00"]], "fr": [["17:00", "22:00"]], "sa": [["17:00", "22:00"]], "so": [] },
-      "seats": 14
+      "hours": { "mo": [["11:30", "22:00"]], "di": [["11:30", "22:00"]], "mi": [["11:30", "22:00"]], "do": [["11:30", "22:00"]], "fr": [["11:30", "22:00"]], "sa": [["11:30", "22:00"]], "so": [["12:00", "21:00"]] },
+      "seats": 0
     }
   }
 }

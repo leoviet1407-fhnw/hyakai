@@ -44,7 +44,7 @@ Environment variables, never files in this repository:
 
 ## Reservations for the team
 - One list per day and floor: time, name, number of guests. `src/desk.js` is the API, `src/desk-page.js`, `src/desk-client.js` and `src/desk.css` the page, in German and English. Seats per floor and the booking rules are changed in the website editor, under "Einstellungen".
-- There are no tables: a time is free while the guests who are there at the same moment fit into the seats of the floor.
+- There are no tables: a time is free while the guests who are there at the same moment fit into the seats of the floor. 0 seats means no limit; then a time never shows as full. `cancelHours` 0 means that guests can cancel at any time before the start.
 - Every change sends `rev`, so two tablets cannot overwrite each other. The answer `sicher` means: allowed, but ask first (closed or full); `trotzdem` saves it anyway.
 - Blocked times stop online bookings only. Opening hours and closed days belong to the editor.
 - `/api/taeglich` runs once a day (`vercel.json`): it sends reminders, if there is a mail service, and deletes reservations older than the months set in the rules.

@@ -139,7 +139,7 @@ for (const kind of ['memory', ...(process.env.TEST_DATABASE_URL ? ['postgres'] :
     await save('hours', hours); assert.equal((await publish()).ausserhalb.length, 0);
     await save('rules', { ...rules, maxGuests: 4, ogSeats: 2 }); await publish();
     assert.equal((await book({ personen: 5 })).code, 'personen'); assert.equal((await call('GET', '/api/zeiten?etage=og&datum=2027-04-14&personen=3')).zeiten.length, 0);
-    for (const bad of [{ maxGuests: 0 }, { cancelHours: 'x' }, { ogSeats: 0 }, { from: '' }]) assert.equal((await save('rules', { ...rules, ...bad })).code, 'inhalt');
+    for (const bad of [{ maxGuests: 0 }, { cancelHours: 'x' }, { ogSeats: -1 }, { from: '' }]) assert.equal((await save('rules', { ...rules, ...bad })).code, 'inhalt');
     await save('rules', rules); await publish(); await call('POST', '/api/reservation/stornieren', { token: held.token });
   });
   await t.test('texts, partners, company and Google texts are checked', async () => {
@@ -280,4 +280,18 @@ test('the list of changes keeps events apart by their address', () => {
   assert.equal(list.find(c => c[0] === 'Bild: Foto')[2], 'ein anderes eigenes Foto');
   now.events = PARTS.events([live.events[0], live.events[1], { ...live.events[2], title: 'Bild neu', photo: { ...photo(1), alt: 'Bild neu' } }]);
   assert.deepEqual(changes(live, now).map(c => c.what), ['Bild: Name']);
+});
+
+test('no limit of seats, and cancelling at any time', async () => {
+  let now = { day: '2027-02-01', min: 600 }, ip = 0; const mails = [];
+  const base = { ...cfg, maxGuests: 8, cancelHours: 0 }, own = firstContent(c, base); own.rules.ogSeats = 0;
+  const app = createApp({ base, first: own, store: memoryStore(), mail: async m => { mails.push(m); }, team: teamLogin({ password, secret }), siteUrl: 'https://x.test/', clock: () => now });
+  const call = async (method, url, body) => { const r = await app(new Request('https://x.test' + url, { method, headers: { 'content-type': 'application/json', origin: 'https://x.test' }, body: body && JSON.stringify(body) }), { ip: String(ip++) }); return r.json(); };
+  let last; for (let n = 0; n < 9; n++) { last = await call('POST', '/api/reservieren', { etage: 'og', datum: '2027-02-02', personen: 8, zeit: '18:00', name: 'Gast', email: 'gast@example.com', telefon: '052 000 00 00' }); assert.ok(last.token, JSON.stringify(last)); }
+  assert.ok((await call('GET', '/api/zeiten?etage=og&datum=2027-02-02&personen=8')).zeiten.includes('18:00'), 'never full');
+  assert.match(mails[0].text, /Sie können sie jederzeit selbst stornieren:/);
+  now = { day: '2027-02-02', min: 1081 }; assert.equal((await call('POST', '/api/reservation/stornieren', { token: last.token })).code, 'frist');
+  now.min = 1080; assert.equal((await call('POST', '/api/reservation/stornieren', { token: last.token })).status, 'storniert');
+  const page = (b, lang) => site({ c, d: liveContent(firstContent(c, b), {}, b), logo: '', lang, siteUrl: 'https://x.test/' }).full('reservieren');
+  assert.match(page(base, 'de'), /können jederzeit selbst stornieren\. Ab 9 Personen/); assert.match(page(base, 'en'), /cancel online at any time\. For 9 guests/); assert.match(page(cfg, 'de'), /bis 3 Stunden vorher selbst stornieren/);
 });

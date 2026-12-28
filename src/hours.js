@@ -7,7 +7,7 @@ const WEEK = [...DAYS.slice(1), DAYS[0]];
 const NAMES = { de: ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], en: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] };
 export const known = week => !!week && WEEK.some(d => week[d]?.length);
 // What applies until the team saves its own hours: the confirmed ones from booking.json, or nothing.
-export const firstHours = cfg => ({ og: cfg.placeholder ? {} : cfg.floors.og.hours, eg: cfg.placeholder ? {} : cfg.floors.eg.hours, closed: cfg.closedDays, special: [] });
+export const firstHours = cfg => ({ og: cfg.placeholder && !cfg.hoursConfirmed ? {} : cfg.floors.og.hours, eg: cfg.placeholder && !cfg.hoursConfirmed ? {} : cfg.floors.eg.hours, closed: cfg.closedDays, special: [] });
 // Does a booking no longer fit the hours?
 export const outside = (cfg, r) => !starts({ ...cfg, lastStartBeforeClose: 0 }, r.floor, r.day).some(s => s.start === r.start);
 

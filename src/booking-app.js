@@ -3,7 +3,7 @@
 import { freeTimes, canCancel, isDay, toMin, toTime, zurichNow } from './booking-core.js';
 import { outside } from './hours.js';
 import { PARTS, liveContent, rulesOf, same } from './content.js';
-import { WORDS, speak } from './words.js';
+import { WORDS, speak, cancelTerm } from './words.js';
 import { json, Problem, hash, newToken, text, isEmail, niceDay } from './booking-help.js';
 import { deskRoutes } from './desk.js';
 
@@ -20,7 +20,7 @@ export function createApp({ base, first, store, mail, mails = true, team, siteUr
   const summary = ({ names, say }, r, lang = 'de') => `${names[lang][r.floor]}\n${niceDay(r.day, lang)}, ${say[lang]('clock', { zeit: toTime(r.start) })}\n${say[lang](r.guests === 1 ? 'person' : 'persons', { anzahl: r.guests })}`;
   // A letter to a guest, in the words the team chose. Gaps without content leave no empty lines.
   const letter = (now, r, kind, more) => {
-    const { d: { texts: t }, say } = now, lang = r.lang === 'en' ? 'en' : 'de', vars = { restaurant: t.brand, absender: `${t.brand}, ${t.street}, ${t.city}`, name: r.name, reservation: summary(now, r, lang), stunden: now.cfg.cancelHours, zusatz: (lang === 'en' && t.mailNoteEn) || t.mailNote, ...more };
+    const { d: { texts: t }, say } = now, lang = r.lang === 'en' ? 'en' : 'de', vars = { restaurant: t.brand, absender: `${t.brand}, ${t.street}, ${t.city}`, name: r.name, reservation: summary(now, r, lang), frist: cancelTerm(say[lang], now.cfg.cancelHours), stunden: now.cfg.cancelHours, zusatz: (lang === 'en' && t.mailNoteEn) || t.mailNote, ...more };
     return post(r.email, say[lang](kind + 'Subject', vars).replace(/\n/g, ' '), say[lang](kind + 'Text', vars).replace(/\n{3,}/g, '\n\n').trim());
   };
   const post = async (to, subject, body) => { if (!to) return false; try { return await mail({ to, subject, text: body }) !== false; } catch (e) { console.error('mail failed:', e.message); return false; } };
@@ -100,7 +100,7 @@ export function createApp({ base, first, store, mail, mails = true, team, siteUr
     'POST /api/reservation/stornieren': async ({ body, lang }) => {
       const r = await byToken(body), now = await load(), { cfg } = now;
       if (r.status !== 'storniert') {
-        if (!canCancel(cfg, r, clock())) throw new Problem(409, 'frist', 'errLate', { stunden: cfg.cancelHours });
+        if (!canCancel(cfg, r, clock())) throw new Problem(409, 'frist', cfg.cancelHours ? 'errLate' : 'errBegun', { stunden: cfg.cancelHours });
         await cancelled(r, true);
       }
       return json(view(now, await byToken(body), lang));

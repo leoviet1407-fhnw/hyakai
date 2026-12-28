@@ -2,10 +2,10 @@
 import { isDay } from './booking-core.js';
 // [smallest, largest, step, name, hint]
 export const RULES = {
-  ogSeats: [1, 1000, 1, 'Plätze oben, 1. OG (Personen)', 'So viele Gäste haben gleichzeitig Platz.'],
-  egSeats: [1, 1000, 1, 'Plätze unten, EG (Personen)', 'So viele Gäste haben gleichzeitig Platz.'],
+  ogSeats: [0, 1000, 1, 'Plätze oben, 1. OG (Personen)', 'So viele Gäste haben gleichzeitig Platz. 0 heisst: keine Grenze.'],
+  egSeats: [0, 1000, 1, 'Plätze unten, EG (Personen)', 'So viele Gäste haben gleichzeitig Platz. 0 heisst: keine Grenze.'],
   maxGuests: [1, 50, 1, 'Grösste Gruppe online (Personen)', 'Grössere Gruppen schicken eine Anfrage.'],
-  cancelHours: [0, 168, 1, 'Stornieren bis (Stunden vorher)', 'Bis dann können Gäste selbst stornieren.'],
+  cancelHours: [0, 168, 1, 'Stornieren bis (Stunden vorher)', 'Bis dann können Gäste selbst stornieren. 0 heisst: jederzeit.'],
   leadMinutes: [0, 2880, 5, 'Reservieren bis (Minuten vorher)', 'So kurzfristig ist eine Reservation online noch möglich.'],
   daysAhead: [1, 365, 1, 'Reservieren ab (Tage im Voraus)', 'So weit im Voraus können Gäste reservieren.'],
   stayMinutes: [30, 480, 15, 'Gäste bleiben (Minuten)', 'Danach sind ihre Plätze für die nächsten Gäste frei.'],

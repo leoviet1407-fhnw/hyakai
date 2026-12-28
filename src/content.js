@@ -26,9 +26,9 @@ export function liveContent(first, saved = {}, b = {}) {
   d.untouched = { events: !saved.events, partners: !saved.partners };
   return d;
 }
-// The booking rules in the form booking-core.js reads.
+// The booking rules in the form booking-core.js reads. 0 seats means no limit.
 export function rulesOf(b, d) {
-  const { ogSeats, egSeats, ...rules } = d.rules, floor = (k, seats) => ({ seats, hours: known(d.hours[k]) ? d.hours[k] : b.floors[k].hours });
+  const { ogSeats, egSeats, ...rules } = d.rules, floor = (k, seats) => ({ seats: seats || Infinity, hours: known(d.hours[k]) ? d.hours[k] : b.floors[k].hours });
   return { ...b, ...rules, floors: { og: floor('og', ogSeats), eg: floor('eg', egSeats) }, closedDays: d.hours.closed ?? [], special: d.hours.special ?? [] };
 }
 // What guests still see as "folgt": [text, where to change it].

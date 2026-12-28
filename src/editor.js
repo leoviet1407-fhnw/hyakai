@@ -136,7 +136,7 @@
     function check(f) {
       if (f.req && !String(v[f.k] ?? '').trim()) return f.type === 'date' ? 'Bitte wählen Sie ein Datum.' : 'Bitte füllen Sie dieses Feld aus.';
       const own = f.test?.(v); if (own) return own;
-      const d = clone(base), one = { ...clone(source) }; for (const x of all) if (x.req && !one[x.k]) one[x.k] = v[x.k] || (x.type === 'date' ? '2027-02-01' : 'x'); for (const k of [f.k, ...f.with ?? []]) one[k] = v[k]; if (f.without) one[f.without] = '';
+      const d = clone(base), one = { ...clone(source) }; for (const x of all) if (x.req && (one[x.k] ?? '') === '') one[x.k] = v[x.k] || (x.type === 'date' ? '2027-02-01' : 'x'); for (const k of [f.k, ...f.with ?? []]) one[k] = v[k]; if (f.without) one[f.without] = '';
       apply(d, one); const r = PARTS[part](d); return typeof r === 'string' ? r : '';
     }
     // Saves everything that is right. Returns what is not, or ''. The whole form is one step for "Rückgängig".
@@ -350,7 +350,7 @@
     // Seats and booking rules. The few that matter first.
     regeln() {
       look('reservieren', 'rules'); const NUM = (k, label, hint, more) => { const [min, max, step, name, text] = RULES[k]; return { k, label: label ?? name, type: 'number', min, max, step, hint: hint ?? text, more, req: true, half: !more }; };
-      edit({ title: 'Einstellungen für Reservationen', part: 'rules', source: data.rules, back: ['start'], done: 'Einstellungen geändert.', apply: (d, v) => { Object.assign(d, v); }, before: p(own.includes('rules') ? 'Die neuen Werte gelten, sobald Sie veröffentlichen. Bestehende Reservationen bleiben.' : 'Das sind Beispielwerte. Bitte tragen Sie die richtigen Zahlen ein. Sie gelten, sobald Sie veröffentlichen.'), moreTitle: 'Weitere Einstellungen',
+      edit({ title: 'Einstellungen für Reservationen', part: 'rules', source: data.rules, back: ['start'], done: 'Einstellungen geändert.', apply: (d, v) => { Object.assign(d, v); }, before: p(own.includes('rules') ? 'Die neuen Werte gelten, sobald Sie veröffentlichen. Bestehende Reservationen bleiben.' : 'Noch nicht alle Zahlen sind bestätigt. Bitte prüfen Sie sie. Neue Werte gelten, sobald Sie veröffentlichen.'), moreTitle: 'Weitere Einstellungen',
         fields: [NUM('ogSeats', `Plätze ${floorName('og')}`), NUM('egSeats', `Plätze ${floorName('eg')}`), NUM('stayMinutes', 'So lange bleiben Gäste (Minuten)'), NUM('maxGuests'), { k: 'from', label: 'Erster Tag für Reservationen', type: 'date', req: true, half: true }, ...Object.keys(RULES).filter(k => !['ogSeats', 'egSeats', 'stayMinutes', 'maxGuests'].includes(k)).map(k => NUM(k, undefined, undefined, true))] });
     },
     mehr() {

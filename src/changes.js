@@ -52,7 +52,7 @@ export function changes(live, now) {
     for (const r of runs) add('hours', 'hours.' + r.from, dayText(r.from) + (r.to > r.from ? ` bis ${dayText(r.to)}` : ''), r.was, r.is);
   }
   if (!same(live.rules, now.rules)) {
-    for (const [k, [, , , label]] of Object.entries(RULES)) if (live.rules[k] !== now.rules[k]) add('rules', 'rules', label, show(live.rules[k]), show(now.rules[k]));
+    for (const [k, [, , , label]] of Object.entries(RULES)) if (live.rules[k] !== now.rules[k]) { const text = v => v === 0 && k.endsWith('Seats') ? 'keine Grenze' : v === 0 && k === 'cancelHours' ? 'jederzeit' : show(v); add('rules', 'rules', label, text(live.rules[k]), text(now.rules[k])); }
     if (live.rules.from !== now.rules.from) add('rules', 'rules', 'Erster Tag für Reservationen', dayText(live.rules.from), dayText(now.rules.from));
   }
   if (!same(live.photos, now.photos)) {
