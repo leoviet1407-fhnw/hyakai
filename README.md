@@ -62,10 +62,12 @@ Environment variables, never files in this repository:
 
 ## Newsletter
 - Guests sign up on the homepage or on `newsletter.html` and confirm with the link in the first e-mail. Opening a link changes nothing by itself, because mail scanners open links too; the button on the page does.
-- `newsletter-team.html`: the builder (blocks, photos, live preview, test), sending now or at a time, results, contacts and their import. `src/news.js` is the API, `src/news-mail.js` draws the e-mail, `src/news-client.js` and `src/news.css` the page.
+- `newsletter-team.html`: the builder (press a part of the e-mail to change it, + adds one, photos, test), sending now or at a time, results, contacts and their import. `src/news.js` is the API, `src/news-mail.js` draws the e-mail, `src/news-client.js` and `src/news.css` the page.
 - Sending: one e-mail per guest, 1,200 an hour, through `server/smtp.mjs`. Everybody is marked in `news_sends` before their e-mail goes out, so a stopped sending goes on without anyone getting it twice. If the connection breaks in the middle of one e-mail, that one is not repeated. After five refused addresses in a row the sending stops and waits for the team.
 - Who keeps it going: the open staff page, and the timer `/api/newsletter/weiter` in `vercel.json` (every 15 minutes, 6 to 19 h UTC). The timer and `maxDuration` 800 need Vercel Pro; on Hobby the deployment fails.
 - Results: an invisible picture counts opens, the links count clicks. Apple Mail loads the picture unread and calls itself only "Mozilla/5.0"; that is counted apart. Real bounces arrive as e-mails in the mailbox and are not counted.
+- Nothing unfinished goes out: `[square brackets]` mark open facts and block the sending. A draft can be locked (`sperre`): `entwurf` is released by the team, `extern` and `zusagen` never go out from here. An invitation (block `zusage`, personal Yes and No links) needs the party page to be open.
+- Prepared drafts with photos can be loaded from one JSON file ("Neuer Newsletter", at the bottom). Such files hold unannounced texts: never put them in this repository. `node scripts/news-preview.mjs drafts.json` shows them in the preview.
 - Who leaves is deleted; only a checksum of the address stays, so an import cannot bring them back.
 - `node scripts/news-preview.mjs` makes a preview in one file with made-up contacts.
 

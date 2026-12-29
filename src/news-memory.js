@@ -29,11 +29,12 @@ export function newsMemory({ people = [], letters = [], sends = [], left = new S
     async newsOne(id) { return view(one(id)); },
     async newsSave(n, rev) {
       const old = one(n.id), changed = now(); if (!rev) { if (old) return false; letters.push(copy({ ...n, rev: 1, status: 'entwurf', plan: '', started: '', changed, busy: 0, problem: '' })); return true; }
-      if (!old || old.rev !== rev || old.status !== 'entwurf') return false; Object.assign(old, copy(n), { rev: rev + 1, changed }); return true;
+      if (!old || old.rev !== rev || old.status !== 'entwurf') return false; Object.assign(old, copy(n), { rev: rev + 1, changed, lock: old.lock }); return true;
     },
+    async newsUnlock(id) { const n = one(id); if (n?.lock === 'entwurf') n.lock = ''; },
     async newsDrop(id) { letters = letters.filter(x => x.id !== id || x.status !== 'entwurf'); },
-    async newsStart(id, rev) { return one(id)?.rev === rev && set(id, 'entwurf', { status: 'sendet', started: now(), plan: '' }); },
-    async newsPlan(id, rev, at) { return one(id)?.rev === rev && set(id, 'entwurf', { status: 'geplant', plan: at }); },
+    async newsStart(id, rev) { return one(id)?.rev === rev && !one(id).lock && set(id, 'entwurf', { status: 'sendet', started: now(), plan: '' }); },
+    async newsPlan(id, rev, at) { return one(id)?.rev === rev && !one(id).lock && set(id, 'entwurf', { status: 'geplant', plan: at }); },
     async newsUnplan(id) { return set(id, 'geplant', { status: 'entwurf', plan: '' }); },
     async newsHalt(id, on, problem = '') { set(id, on ? 'sendet' : 'angehalten', { status: on ? 'angehalten' : 'sendet', problem }); },
     async newsProblem(id, problem) { one(id).problem = problem; },

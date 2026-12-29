@@ -68,7 +68,7 @@ export function createSite(env, { siteUrl, onPool }) {
     try {
       const file = join(root, normalize(decodeURIComponent(url.pathname)));
       if (!file.startsWith(root) || !types[ext]) throw new Error('outside');
-      return new Response(await readFile(file), { headers: { 'content-type': types[ext], 'x-content-type-options': 'nosniff', ...(/webp|woff2|jpg|png/.test(ext) && { 'cache-control': 'public, max-age=600, stale-while-revalidate=86400' }) } });
+      return new Response(await readFile(file), { headers: { 'content-type': types[ext], 'x-content-type-options': 'nosniff', ...(ext === '.woff2' && { 'access-control-allow-origin': '*' }), ...(/webp|woff2|jpg|png/.test(ext) && { 'cache-control': 'public, max-age=600, stale-while-revalidate=86400' }) } });
     } catch (e) {
       if (!['ENOENT', 'EISDIR', 'ENOTDIR'].includes(e.code) && !/outside|URI/.test(e.message)) console.error(e);
       return page('404.html', en ? 'en' : 'de');

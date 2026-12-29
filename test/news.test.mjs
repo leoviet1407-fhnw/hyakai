@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 let url = process.env.TEST_DATABASE_URL;
 if (url) { const db = new pg.Client(url); await db.connect(); await db.query('create schema if not exists news'); await db.end(); url += (url.includes('?') ? '&' : '?') + 'options=' + encodeURIComponent('-c search_path=news'); }
 const read = f => JSON.parse(readFileSync(new URL('../content/' + f, import.meta.url))), c = read('site.json'), b = read('booking.json'), first = firstContent(c, b);
-const LETTER = { betreff: 'Neue Karte', vorschau: 'Kurz', gruss: true, gruppen: [], sprache: '', bloecke: [{ art: 'titel', text: 'Hallo <b>' }, { art: 'text', text: 'Mehr auf https://hyakai.ch/x.\n\nBis bald' }, { art: 'knopf', text: 'Reservieren', link: 'hyakai.ch/reservieren.html' }] };
+const LETTER = { betreff: 'Neue Karte', vorschau: 'Kurz', gruppen: [], sprache: '', bloecke: [{ art: 'titel', text: 'Hallo <b>' }, { art: 'gruss' }, { art: 'text', text: 'Mehr auf https://hyakai.ch/x.\n\nBis bald' }, { art: 'knopf', text: 'Reservieren', link: 'hyakai.ch/reservieren.html' }] };
 
 for (const kind of ['memory', ...(url ? ['postgres'] : [])]) test('newsletter, ' + kind, async t => {
   const store = kind === 'memory' ? memoryStore() : await postgresStore(url), mails = []; let act = () => {}, open = true, pace = { pause: 0, page: 60000, job: 60000 };
@@ -44,8 +44,8 @@ for (const kind of ['memory', ...(url ? ['postgres'] : [])]) test('newsletter, '
     assert.equal((await team('/anzahl?gruppen=Winterthur')).anzahl, 2); assert.equal((await team('/anzahl?sprache=en')).anzahl, 1); assert.equal((await team('/kontakte?q=muster')).kontakte[0].email, 'anna@gast.ch');
   });
   await t.test('drafts: checked, saved, two people at once', async () => {
-    const n = await team('/speichern', { ...LETTER, bloecke: [...LETTER.bloecke, { art: 'bild' }, { art: 'x' }] }); assert.equal(n.bloecke.length, 4); assert.equal(n.bloecke[2].link, 'https://hyakai.ch/reservieren.html');
-    assert.equal((await team('/senden', { id: n.id, rev: n.rev })).block, 3, 'the photo is missing'); const m = await team('/speichern', { ...n, bloecke: [{ art: 'knopf', text: 'X', link: 'javascript:alert(1)' }] }); assert.equal(m.rev, 2); assert.equal((await team('/senden', { id: n.id, rev: 2 })).code, 'block');
+    const n = await team('/speichern', { ...LETTER, bloecke: [...LETTER.bloecke, { art: 'bild' }, { art: 'x' }] }); assert.equal(n.bloecke.length, 5); assert.equal(n.bloecke[3].link, 'https://hyakai.ch/reservieren.html');
+    assert.equal((await team('/senden', { id: n.id, rev: n.rev })).block, 4, 'the photo is missing'); const m = await team('/speichern', { ...n, bloecke: [{ art: 'knopf', text: 'X', link: 'javascript:alert(1)' }] }); assert.equal(m.rev, 2); assert.equal((await team('/senden', { id: n.id, rev: 2 })).code, 'block');
     assert.equal((await team('/speichern', { ...n, betreff: 'alt' })).code, 'version'); await team('/loeschen', { id: n.id }); assert.equal((await team('')).briefe.length, 0);
     const html = (await team('/ansicht', LETTER)).html; assert.match(html, /Hallo &lt;b&gt;/); assert.ok(!html.includes('api/newsletter/bild'));
   });
@@ -86,6 +86,18 @@ for (const kind of ['memory', ...(url ? ['postgres'] : [])]) test('newsletter, '
     const soon = () => new Date(Date.now() + 300).toISOString(); let p = await team('/senden', { id: n.id, rev: 1, am: new Date(Date.now() + 864e5).toISOString() }); assert.equal(p.status, 'geplant'); await raw('GET', '/api/newsletter/weiter'); assert.equal((await team('/eins?id=' + n.id)).status, 'geplant');
     assert.equal((await team('/zurueckholen', { id: n.id })).status, 'entwurf'); p = await team('/senden', { id: n.id, rev: 1, am: soon() }); await new Promise(r => setTimeout(r, 400)); await raw('GET', '/api/newsletter/weiter'); assert.equal((await team('/eins?id=' + n.id)).status, 'gesendet');
   });
+  await t.test('locked drafts and open gaps never go out', async () => {
+    const id = crypto.randomUUID(), gap = [{ art: 'text', text: 'Am [Datum] um **[Uhrzeit]**' }], n = await team('/speichern', { ...LETTER, id, neu: true, sperre: 'entwurf', name: 'Einladung', bloecke: gap }); assert.deepEqual([n.id, n.rev, n.sperre, n.name, n.fehlt.map(x => x.text)], [id, 1, 'entwurf', 'Einladung', ['Noch offen: Datum', 'Noch offen: Uhrzeit']]);
+    assert.equal((await team('/speichern', { ...LETTER, id, neu: true })).code, 'version', 'loading twice changes nothing'); const am = new Date(Date.now() + 864e5).toISOString();
+    const try2 = async (code, rev) => { for (const o of [{}, { am }]) assert.equal((await team('/senden', { id, rev, ...o })).code, code); }; await try2('gesperrt', 1); const m = await team('/speichern', { ...n, sperre: '' }); assert.equal(m.sperre, 'entwurf', 'saving does not release it');
+    assert.equal(await store.newsStart(id, 2), false); assert.equal(await store.newsPlan(id, 2, am), false); assert.equal((await team('/test', { ...n, an: 'a@hy.ch' })).http, 200, 'a test is fine'); assert.equal((await team('/freigeben', { id })).sperre, ''); await try2('block', 2);
+    for (const sperre of ['extern', 'zusagen']) { const x = await team('/speichern', { ...LETTER, sperre }); assert.equal((await team('/freigeben', { id: x.id })).code, 'gesperrt'); assert.equal((await team('/senden', { id: x.id, rev: 1 })).code, 'gesperrt'); await team('/loeschen', { id: x.id }); } await team('/loeschen', { id });
+  });
+  await t.test('invitation: personal answers, only while the party page is open', async () => {
+    const n = await team('/speichern', { ...LETTER, betreff: 'Sie sind eingeladen', mitName: true, gruppen: ['Winterthur'], bloecke: [{ art: 'zusage' }, { art: 'zusage', nurJa: true }] }); assert.equal((await team('/senden', { id: n.id, rev: 1 })).code, 'feier');
+    const was = await store.party(); await store.saveParty({ ...was, open: true, day: '2099-01-01', until: '' }); mails.length = 0; assert.equal((await team('/senden', { id: n.id, rev: 1 })).status, 'sendet'); await team('/weiter', { id: n.id }); const m = mails.find(x => x.to === 'anna@gast.ch');
+    assert.equal(m.subject, 'Anna Muster, Sie sind eingeladen'); assert.ok(m.html.includes('href="https://x.test/einladung.html#ja&amp;name=Anna%20Muster&amp;email=anna%40gast.ch"')); assert.equal(m.html.match(/einladung\.html#ja/g).length, 2); assert.equal(m.html.match(/einladung\.html#nein/g).length, 1); assert.ok(m.text.includes('#nein&name=Anna%20Muster&email=anna%40gast.ch')); await store.saveParty(was ?? {});
+  });
   await t.test('photos of a newsletter survive publishing the website', async () => { const id = crypto.randomUUID(); await team('/speichern', { ...LETTER, bloecke: [{ art: 'bild', foto: id }] }); assert.ok((await store.usedText()).includes(id)); });
   await t.test('without a mailbox nobody can sign up or send', async () => { const off = make({ newsMail: undefined }); assert.equal((await raw('POST', '/api/newsletter', { email: 'a@b.ch' }, {}, off)).status, 503); assert.equal((await raw('GET', '/api/newsletter/weiter', null, {}, off)).status, 200); });
   await store.close?.();
@@ -94,8 +106,12 @@ test('guests see the newsletter only once it is ready, but the links in e-mails 
   for (const news of [false, true]) { const s = site({ c, d: liveContent(first, {}, b), logo: '', lang: 'de', news, siteUrl: 'https://x.test/' }); assert.equal(s.full('home').includes('news-form'), news); assert.equal(s.full('newsletter').includes('news-form'), news); assert.equal(s.sitemap().includes('newsletter'), news); assert.match(s.full('newsletter'), /data-news="page"/); assert.match(s.full('newsletter'), /news-sign\.js/); }
 });
 test('links in the text: marked, without the full stop, once each', () => {
-  const n = { subject: 's', preview: '', hello: false, blocks: [{ art: 'text', text: 'Siehe www.hyakai.ch, oder (https://a.ch/b?x=1&y=2).\nhttps://a.ch/b?x=1&y=2 <script>' }] }; assert.deepEqual(linksOf(n), ['https://www.hyakai.ch', 'https://a.ch/b?x=1&y=2']);
+  const n = { subject: 's', preview: '', named: false, blocks: [{ art: 'text', text: 'Siehe www.hyakai.ch, oder (https://a.ch/b?x=1&y=2).\nhttps://a.ch/b?x=1&y=2 <script>' }] }; assert.deepEqual(linksOf(n), ['https://www.hyakai.ch', 'https://a.ch/b?x=1&y=2']);
   const html = newsHtml({ n, texts: first.texts, say: speak({}, 'de'), lang: 'de', siteUrl: '', leave: '#' }); assert.match(html, /href="https:\/\/a\.ch\/b\?x=1&amp;y=2"/); assert.ok(!html.includes('<script>'));
+});
+test('look: panels, bold words, bare .ch names, no link inside an e-mail address', () => {
+  const n = { subject: 's', preview: '', named: false, blocks: [{ art: 'bild', foto: 'x', alt: '', link: '', kopf: true }, { art: 'titel', text: 'A', farbe: 'rot', mitte: true }, { art: 'text', text: '**Fett** auf hyakai.ch. Mail info@hyakai.ch', farbe: 'rot', mitte: true, stil: '' }, { art: 'text', text: 'B [offen]', farbe: '', mitte: false, stil: 'liste' }] };
+  assert.deepEqual(linksOf(n), ['https://hyakai.ch']); const html = newsHtml({ n, texts: first.texts, say: speak({}, 'de'), lang: 'de', siteUrl: '', leave: '#' }); assert.match(html, /<strong>Fett<\/strong>/); assert.match(html, /mailto:info@hyakai\.ch/); assert.ok(!html.includes('mail-logo')); assert.match(html, /FFE45C[^>]*>\[offen\]/); assert.equal(html.match(/height="38"/g).length, 2);
 });
 test('mail server answers', async () => {
   assert.equal(kindOf({ command: 'RCPT TO', responseCode: 550 }), 'refused'); assert.equal(kindOf({ command: 'RCPT TO', responseCode: 451 }), 'later'); assert.equal(kindOf({ command: 'DATA', responseCode: 554 }), 'later'); assert.equal(kindOf({ code: 'EAUTH' }), 'later'); assert.equal(kindOf({ command: 'CONN', code: 'ETIMEDOUT' }), 'later'); assert.equal(kindOf({ code: 'ETIMEDOUT', command: 'DATA' }), undefined);

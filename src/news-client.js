@@ -22,33 +22,64 @@
   const sure = (label, question, act, className = 'plain') => { const box = el('span'), first = () => box.replaceChildren(btn(label, () => box.replaceChildren(question + ' ', btn('Ja', async () => { try { await act(); } catch (e) { alarm(e); first(); } }, 'plain'), ' ', btn('Nein', first, 'plain')), className)); first(); return box; };
 
   let data, screen = 0; // every screen has a number, so late answers of an old one are dropped
-  const page = (...kids) => { screen++; alarm(); app.replaceChildren(...kids.flat(9).filter(Boolean)); app.focus({ preventScroll: true }); scrollTo(0, 0); return screen; };
+  const page = (...kids) => { screen++; alarm(); app.classList.remove('wide-app'); app.replaceChildren(...kids.flat(9).filter(Boolean)); app.focus({ preventScroll: true }); scrollTo(0, 0); return screen; };
   const top = (title, ...kids) => el('div', { className: 'head' }, el('h1', {}, title), kids);
   const groupName = n => (n.gruppen.length ? n.gruppen.join(', ') : 'alle Angemeldeten') + (n.sprache ? `, nur ${n.sprache === 'en' ? 'Englisch' : 'Deutsch'}` : '');
 
+  // ---- small pictures of the e-mails, drawn from the real ones
+  const dress = html => window.newsAssets?.(html) ?? html;
+  const drawn = new Map(), seen = window.IntersectionObserver && new IntersectionObserver(all => { for (const x of all) if (x.isIntersecting) { seen.unobserve(x.target); x.target.start(); } }, { rootMargin: '300px' });
+  function thumb(n) {
+    const box = el('div', { className: 'thumb', aria: { hidden: 'true' } }), key = n.id ? n.id + n.rev : '';
+    box.start = async () => { try {
+      if (!key || !drawn.has(key)) { const { html } = await post('ansicht', { ...n, beispiel: true }); drawn.set(key, dress(html)); }
+      const frame = el('iframe', { tabIndex: -1, title: '', srcdoc: drawn.get(key) }); frame.setAttribute('sandbox', ''); const fit = () => { frame.style.transform = `scale(${box.clientWidth / 600})`; }; box.replaceChildren(frame); fit(); new ResizeObserver(fit).observe(box);
+    } catch { /* the card works without */ } };
+    seen ? seen.observe(box) : box.start(); return box;
+  }
+  const card = (n, title, facts, open, mark = '') => btn([thumb(n), el('b', {}, title), el('span', { className: mark }, facts)], open, 'card');
+
   // ---- the list
+  const nameOf = n => n.name || n.betreff || 'Ohne Betreff';
+  const state = n => n.sperre ? ['Gesperrt', n.fehlt.length && `${n.fehlt.length === 1 ? 'eine Angabe fehlt' : n.fehlt.length + ' Angaben fehlen'}`].filter(Boolean).join(', ') : n.fehlt.length ? (n.fehlt.length === 1 ? 'Eine Angabe fehlt' : `${n.fehlt.length} Angaben fehlen`) : 'Bereit zum Senden';
   async function list() {
     try { data = await api('GET', NEWS); } catch (e) { return alarm(e); }
-    const row = (n, facts, open) => btn([el('b', {}, n.betreff || 'Ohne Betreff'), el('span', {}, facts)], open, 'letter'), box = (title, all, draw) => all.length > 0 && el('section', { className: 'group' }, el('h2', {}, title), all.map(draw)), of = (...s) => data.briefe.filter(n => s.includes(n.status));
+    const box = (title, all, ...kids) => all.length > 0 && el('section', { className: 'group' }, el('h2', {}, title), kids), of = (...s) => data.briefe.filter(n => s.includes(n.status));
+    const going = of('sendet', 'angehalten'), planned = of('geplant'), drafts = of('entwurf').sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'de', { numeric: true })), sent = of('gesendet');
     page(top('Newsletter', btn('Kontakte', contacts), btn('Neuer Newsletter', templates, 'btn')), el('p', { className: 'lead' }, `${people(data.angemeldet)} ${data.angemeldet === 1 ? 'ist' : 'sind'} angemeldet.`),
       !data.bereit && el('p', { className: 'note' }, 'Der Versand ist noch nicht eingerichtet. Sie können schon schreiben und speichern, aber noch nichts verschicken.'),
-      box('Unterwegs', of('sendet', 'angehalten'), n => row(n, `${n.status === 'angehalten' ? 'Angehalten: ' : ''}${num(n.verschickt)} von ${num(n.verschickt + n.offen)} verschickt`, () => report(n.id))),
-      box('Geplant', of('geplant'), n => row(n, when(n.geplant), () => report(n.id))),
-      box('Entwürfe', of('entwurf'), n => row(n, `Geändert am ${short(n.geaendert)}`, () => edit(n))),
-      box('Verschickt', of('gesendet'), n => row(n, `${short(n.gesendet)}, ${people(n.verschickt)}, ${share(n.geoeffnet + n.automatisch, n.verschickt)} geöffnet, ${share(n.geklickt, n.verschickt)} geklickt`, () => report(n.id))),
+      box('Unterwegs', going, el('div', { className: 'cards' }, going.map(n => card(n, nameOf(n), `${n.status === 'angehalten' ? 'Angehalten: ' : ''}${num(n.verschickt)} von ${num(n.verschickt + n.offen)} verschickt`, () => report(n.id))))),
+      box('Geplant', planned, el('div', { className: 'cards' }, planned.map(n => card(n, nameOf(n), when(n.geplant), () => report(n.id))))),
+      box('Entwürfe', drafts, el('div', { className: 'cards' }, drafts.map(n => card(n, nameOf(n), state(n), () => edit(n), n.sperre || n.fehlt.length ? '' : 'ready')))),
+      box('Verschickt', sent, sent.map(n => btn([thumb(n), el('span', { className: 'what' }, el('b', {}, nameOf(n)), `${short(n.gesendet)}, an ${groupName(n)}`), [['Verschickt', num(n.verschickt)], ['Geöffnet', share(n.geoeffnet + n.automatisch, n.verschickt)], ['Geklickt', share(n.geklickt, n.verschickt)]].map(([k, v]) => el('span', { className: 'fig' }, el('b', {}, v), k))], () => report(n.id), 'sent'))),
       !data.briefe.length && el('p', { className: 'empty' }, 'Noch kein Newsletter. Mit «Neuer Newsletter» fangen Sie an.'));
   }
 
   // ---- starting points. They hold no invented words: empty parts must be filled in before sending.
-  const EMPTY = { titel: () => ({ art: 'titel', text: '' }), text: () => ({ art: 'text', text: '' }), bild: () => ({ art: 'bild', foto: '', alt: '', link: '' }), knopf: (text = '', link = '') => ({ art: 'knopf', text, link }), linie: () => ({ art: 'linie' }) };
-  const eventBlocks = e => [...(e.foto ? [{ art: 'bild', foto: e.foto, alt: e.titel, link: e.link }] : []), { art: 'titel', text: e.titel }, { art: 'text', text: [e.wann, e.text].filter(Boolean).join('\n\n') }, EMPTY.knopf('Zum Event', e.link)];
+  const look = (farbe = '', mitte = true, stil = '') => ({ farbe, mitte, stil });
+  const NEW = { titel: (l = look(), text = '') => ({ art: 'titel', text, ...l }), text: (l = look(), text = '') => ({ art: 'text', text, ...l }), gruss: (l = look()) => ({ art: 'gruss', ...l }), bild: (foto = '', alt = '', link = '') => ({ art: 'bild', foto, alt, link, kopf: false }), knopf: (l = look(), text = '', link = '') => ({ art: 'knopf', text, link, ...l }), zusage: (l = look()) => ({ art: 'zusage', nurJa: false, ...l }), linie: (l = look()) => ({ art: 'linie', ...l }) };
+  const eventBlocks = e => [...(e.foto ? [NEW.bild(e.foto, e.titel, e.link)] : []), NEW.titel(look('rot'), e.titel), NEW.text(look('rot', true, 'gross'), e.wann), NEW.knopf(look('rot'), 'Zum Event', e.link), ...(e.text ? [NEW.text(look(), e.text)] : [])];
   function templates() {
-    const site = data.website, start = (bloecke, betreff = '') => { sheet.close(); edit({ betreff, vorschau: '', gruss: true, gruppen: [], sprache: '', bloecke }); }, one = (name, what, make) => btn([el('b', {}, name), what], make, '');
-    show('Neuer Newsletter', el('p', {}, 'Womit möchten Sie anfangen? Sie können danach alles ändern.'), el('div', { className: 'tpl' },
-      one('Neuigkeit', 'Bild, Titel, Text und Knopf zur Website', () => start([EMPTY.bild(), EMPTY.titel(), EMPTY.text(), EMPTY.knopf('Zur Website', site)])),
-      one('Neue Gerichte', 'Titel und Text, dann zwei Gerichte mit Bild', () => start([EMPTY.titel(), EMPTY.text(), EMPTY.bild(), EMPTY.titel(), EMPTY.text(), EMPTY.linie(), EMPTY.bild(), EMPTY.titel(), EMPTY.text(), EMPTY.knopf('Tisch reservieren', site + 'reservieren.html')])),
-      data.events.map(e => one(`Event: ${e.titel}`, `${e.wann}, mit den Angaben von der Website`, () => start(eventBlocks(e), e.titel))),
-      one('Leer', 'Nur ein Text', () => start([EMPTY.text()]))));
+    const site = data.website, red = look('rot'), dish = look('', true, 'rot'), letter = (bloecke, betreff = '') => ({ name: '', betreff, vorschau: '', mitName: false, gruppen: [], sprache: '', bloecke, fehlt: [], sperre: '' });
+    const all = [['Neuigkeit', 'Ein grosses Bild und eine Nachricht', letter([NEW.bild(), NEW.titel(red), NEW.text(red), NEW.knopf(red, 'Zur Website', site)])],
+      ['Neue Gerichte', 'Zwei Gerichte mit Bild', letter([NEW.titel(), NEW.text(look('', true, 'gross')), NEW.bild(), NEW.titel(dish), NEW.text(), NEW.bild(), NEW.titel(dish), NEW.text(), NEW.knopf(look('sand'), 'Tisch reservieren', site + 'reservieren.html')])],
+      ...data.events.map(e => [`Event: ${e.titel}`, 'Mit den Angaben von der Website', letter(eventBlocks(e), e.titel)]),
+      ['Brief', 'Persönlich, mit Begrüssung', letter([NEW.bild(), NEW.gruss(look('', false)), NEW.text(look('', false))])], ['Leer', 'Nur ein Text', letter([NEW.text(look('', false))])]];
+    const file = el('input', { type: 'file', accept: '.json,application/json', onchange: () => file.files[0] && load(file.files[0]) });
+    page(top('Neuer Newsletter', btn('Zurück', list, 'plain')), el('p', { className: 'lead' }, 'Womit möchten Sie anfangen? Sie können danach alles ändern.'), el('div', { className: 'cards group' }, all.map(([name, what, n]) => card(n, name, what, () => edit(n)))),
+      el('p', { className: 'btns' }, el('span', { className: 'plain file' }, 'Entwürfe aus einer Datei laden', file)));
+  }
+  // Prepared drafts with their photos, in one file. What is here already stays as it is.
+  async function load(file) {
+    try {
+      let x; try { x = JSON.parse(await file.text()); } catch { /* below */ } if (x?.art !== 'hyakai-newsletter') throw new Error('Diese Datei enthält keine Entwürfe.');
+      const fresh = x.entwuerfe.filter(n => !data.briefe.some(b => b.id === n.id)), ids = {}; let k = 0;
+      for (const n of fresh) {
+        toast(`Entwurf ${++k} von ${fresh.length} wird geladen.`); const bloecke = []; for (const b of n.bloecke) { if (b.foto && !ids[b.foto]) ids[b.foto] = (await api('POST', '/api/team/foto', { bild: x.fotos[b.foto] })).id; bloecke.push(b.foto ? { ...b, foto: ids[b.foto] } : b); }
+        await post('speichern', { ...n, bloecke, neu: true });
+      }
+      await list(); toast(fresh.length ? `${fresh.length === 1 ? 'Ein Entwurf ist' : fresh.length + ' Entwürfe sind'} geladen.` : 'Diese Entwürfe sind schon da.');
+    } catch (e) { alarm(e); }
   }
 
   // ---- the builder. Everything is saved while typing.
@@ -60,15 +91,31 @@
     throw new Error('Dieses Foto ist zu gross.');
   }
   const src = id => window.newsPhoto?.(id) ?? '/api/foto?id=' + id;
+  const NAMES = { titel: 'Titel', text: 'Text', gruss: 'Begrüssung', bild: 'Bild', knopf: 'Knopf', zusage: 'Ja und Nein', linie: 'Trennlinie' };
+  // What the frame shows on top of the e-mail: which part is chosen, and where one can be added.
+  const MARKS = 'tr[data-b]{cursor:pointer}tr[data-b]>td{position:relative}tr[data-b]:hover>td{outline:2px solid #D4A154;outline-offset:-2px}tr[data-b].on>td{outline:3px solid #0B0B0B;outline-offset:-3px}a{pointer-events:none}.add{position:absolute;left:50%;bottom:-17px;z-index:3;width:34px;height:34px;margin-left:-17px;padding:0;border:2px solid #F8F5EB;background:#0B0B0B;color:#F8F5EB;font:400 22px/1 sans-serif;cursor:pointer;opacity:0}tr[data-b]:hover .add,tr.on .add,.add:focus{opacity:1}';
+  // Runs inside the frame, which is closed off from this page: they only send each other messages.
+  function inFrame() {
+    let on = -1; const mark = scroll => { document.querySelectorAll('tr[data-b]').forEach(r => r.classList.toggle('on', Number(r.dataset.b) === on)); if (scroll) document.querySelector('tr.on')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+    const plus = () => document.querySelectorAll('tr[data-b]>td').forEach(td => { const b = document.createElement('button'); b.type = 'button'; b.className = 'add'; b.textContent = '+'; b.setAttribute('aria-label', 'Danach etwas hinzufügen'); td.append(b); });
+    addEventListener('message', e => { if (e.source !== parent) return; const d = e.data; on = d.on; if (d.html) { document.body.innerHTML = new DOMParser().parseFromString(d.html, 'text/html').body.innerHTML; plus(); } mark(d.scroll); });
+    addEventListener('click', e => { e.preventDefault(); const r = e.target.closest('tr[data-b]'); if (r) parent.postMessage({ part: Number(r.dataset.b), add: !!e.target.closest('.add') }, '*'); });
+    addEventListener('load', () => parent.postMessage({ ready: true }, '*'));
+  }
   function edit(n) {
-    n = structuredClone(n); let dirty = false, saving, timer, seen, seeTimer, seeing = 0;
-    const state = el('p', { role: 'status' }), frame = el('iframe', { title: 'Vorschau der E-Mail' }), blocks = el('div', { className: 'fields' }); frame.setAttribute('sandbox', 'allow-same-origin');
-    async function look() {
-      const mine = ++seeing; try {
-        let { html } = await post('ansicht', n); if (mine !== seeing) return; if (window.newsPhoto) html = html.replace(/\.\/api\/foto\?id=([0-9a-f-]+)/g, (_, id) => src(id)).replace('./mail-logo.png', window.newsLogo);
-        if (html === seen) return; seen = html; let y = 0; try { y = frame.contentWindow.scrollY; } catch { /* not readable here */ }
-        frame.onload = () => { try { frame.contentWindow.scrollTo(0, y); frame.contentDocument.addEventListener('click', e => { e.preventDefault(); const b = e.target.closest('[data-b]'); if (b) { const f = blocks.children[Number(b.dataset.b)]; f?.scrollIntoView({ block: 'center', behavior: 'smooth' }); f?.querySelector('textarea,input')?.focus({ preventScroll: true }); } }); } catch { /* the preview still shows */ } };
-        frame.srcdoc = html;
+    n = structuredClone(n); let dirty = false, saving, timer, shown, seeTimer, seeing = 0, on = -1; // on: the chosen part
+    const state = el('p', { role: 'status' }), frame = el('iframe', { title: 'Die E-Mail. Drücken Sie auf einen Teil, um ihn zu ändern.' }), panel = el('div', { className: 'panel' }), inbox = el('p', { className: 'inbox' }), open = el('div'); frame.setAttribute('sandbox', 'allow-scripts');
+    const tell = o => frame.contentWindow?.postMessage(o, '*'), mark = scroll => { if (frame.ready) tell({ on, scroll: !!scroll }); };
+    addEventListener('message', function hear(e) {
+      if (!frame.isConnected) { if (shown !== undefined) removeEventListener('message', hear); return; } if (e.source !== frame.contentWindow) return;
+      if (e.data?.ready) { frame.ready = true; tell({ html: shown, on }); } else if (Number.isInteger(e.data?.part)) { if (e.data.add) adding(e.data.part + 1); else choose(e.data.part); work.classList.remove('look'); }
+    });
+    async function see() {
+      const mine = ++seeing; inbox.replaceChildren(el('b', {}, (n.mitName ? 'Anna Muster, ' : '') + (n.betreff || 'Betreff')), ' ', n.vorschau);
+      try {
+        const r = await post('ansicht', { ...n, beispiel: true }); if (mine !== seeing) return; n.fehlt = r.fehlt; missing(); const html = dress(r.html); if (html === shown) return; const first = shown === undefined; shown = html;
+        // Only the inside changes, so nothing flickers or jumps while typing.
+        if (first) frame.srcdoc = html.replace('</head>', () => `<style>${MARKS}</style><script>(${inFrame})()<\/script></head>`); else if (frame.ready) tell({ html, on });
       } catch (e) { if (e.code !== 'offline') alarm(e); }
     }
     // One save after the other; what is typed meanwhile is saved next.
@@ -80,26 +127,55 @@
         catch (e) { state.textContent = 'Nicht gespeichert.'; alarm(e); return false; } finally { saving = undefined; }
       })();
     }
-    const changed = () => { dirty = true; state.textContent = ''; clearTimeout(timer); timer = setTimeout(save, 900); clearTimeout(seeTimer); seeTimer = setTimeout(look, 250); };
-    const field = (o, k, label, props = {}, tag = 'input') => { const i = el(tag, { value: o[k], ...props }); i.oninput = () => { o[k] = i.value; i.closest('.block')?.classList.remove('bad-one'); changed(); }; return wrap(label, i); };
-    const NAMES = { titel: 'Titel', text: 'Text', bild: 'Bild', knopf: 'Knopf', linie: 'Trennlinie' };
-    const inside = b => ({
-      titel: () => [field(b, 'text', 'Titel', { maxLength: 200 })], text: () => [field(b, 'text', 'Text', { maxLength: 8000, rows: 6 }, 'textarea')], linie: () => [],
-      knopf: () => [field(b, 'text', 'Text auf dem Knopf', { maxLength: 60 }), field(b, 'link', 'Link', { maxLength: 500, inputMode: 'url' })],
-      bild: () => {
-        const file = el('input', { type: 'file', accept: 'image/*', onchange: async () => { const f = file.files[0]; if (!f) return; label.textContent = 'Wird geladen.'; try { b.foto = await photo(f); alarm(); changed(); } catch (e) { alarm(e); } draw(); } }), label = el('span', {}, b.foto ? 'Anderes Foto wählen' : 'Foto wählen');
-        return [b.foto && el('img', { src: src(b.foto), alt: '' }), el('div', {}, el('span', { className: 'btn line file' }, label, file)), b.foto && field(b, 'alt', 'Was ist auf dem Bild? (für Gäste, die keine Bilder sehen)', { maxLength: 200 }), b.foto && field(b, 'link', 'Link (freiwillig)', { maxLength: 500, inputMode: 'url' })];
-      },
-    }[b.art]());
-    function draw(focus) {
-      const all = n.bloecke, move = (i, to) => { all.splice(to, 0, ...all.splice(i, 1)); draw(to); changed(); };
-      blocks.replaceChildren(...all.map((b, i) => el('section', { className: 'block' }, el('header', {}, el('b', {}, NAMES[b.art]), btn('↑', () => move(i, i - 1), '', { disabled: !i, aria: { label: `${NAMES[b.art]} nach oben` } }), btn('↓', () => move(i, i + 1), '', { disabled: i === all.length - 1, aria: { label: `${NAMES[b.art]} nach unten` } }), btn('×', () => { all.splice(i, 1); draw(Math.min(i, all.length - 1)); changed(); }, '', { aria: { label: `${NAMES[b.art]} entfernen` } })), inside(b))));
-      if (focus >= 0) blocks.children[focus]?.querySelector('textarea,input,button:not(:disabled)')?.focus({ preventScroll: false });
+    const changed = () => { dirty = true; state.textContent = ''; clearTimeout(timer); timer = setTimeout(save, 900); clearTimeout(seeTimer); seeTimer = setTimeout(see, 200); };
+    const field = (o, k, label, props = {}, tag = 'input') => { const i = el(tag, { value: o[k] ?? '', ...props }); i.oninput = () => { o[k] = i.value; changed(); }; return wrap(label, i); };
+    const tick = (o, k, label) => { const i = el('input', { type: 'checkbox', checked: !!o[k], onchange: () => { o[k] = i.checked; changed(); } }); return el('label', { className: 'tick' }, i, label); };
+    // A row of choices, one of them taken.
+    const pick = (o, k, label, all, className = '') => { const box = el('div', { className: 'pick ' + className }), draw = () => box.replaceChildren(...all.map(([v, t]) => btn(t, () => { o[k] = v; draw(); changed(); }, v === '' ? 'c-hell' : 'c-' + v, { aria: { pressed: String((o[k] ?? '') === v) } }))); draw(); return el('div', { role: 'group', aria: { label } }, el('p', { className: 'lab' }, label), box); };
+    const bold = area => btn('Fett', () => { const [a, z] = [area.selectionStart, area.selectionEnd], t = area.value; if (a === z) return area.focus(); area.value = `${t.slice(0, a)}**${t.slice(a, z)}**${t.slice(z)}`; area.oninput(); area.focus(); }, 'plain', { title: 'Markieren Sie zuerst einige Wörter.' });
+
+    // What is still open, on the first screen of the panel. Pressing one leads there.
+    function missing() {
+      open.replaceChildren(...[n.sperre && el('div', { className: 'lock' }, el('p', {}, n.sperrText), n.sperre === 'entwurf' && sure('Freigeben', 'Darf dieser Newsletter verschickt werden?', async () => { const r = await post('freigeben', { id: n.id }); n.sperre = r.sperre; n.sperrText = ''; missing(); toast('Der Entwurf ist freigegeben. Verschickt ist noch nichts.'); })),
+        n.fehlt?.length > 0 && el('details', { className: 'todo', open: n.fehlt.length < 5 }, el('summary', {}, n.fehlt.length === 1 ? 'Eine Angabe fehlt noch' : `${n.fehlt.length} Angaben fehlen noch`), n.fehlt.map(x => btn(x.text, () => choose(x.block), '')))].filter(Boolean));
     }
-    const add = (label, make) => btn(label, () => { n.bloecke.push(...make()); draw(n.bloecke.length - 1); changed(); });
-    const hello = el('input', { type: 'checkbox', checked: n.gruss, onchange: () => { n.gruss = hello.checked; changed(); } });
+    const snippet = b => b.art === 'bild' ? b.alt || (b.foto ? '' : 'Foto fehlt') : (b.text ?? '').replace(/\*\*/g, '').slice(0, 60);
+    const move = (i, to) => { n.bloecke.splice(to, 0, ...n.bloecke.splice(i, 1)); choose(to); changed(); };
+    function overview() {
+      on = -1; mark();
+      panel.replaceChildren(open, field(n, 'betreff', 'Betreff', { maxLength: 150 }), field(n, 'vorschau', 'Vorschautext, steht im Postfach neben dem Betreff', { maxLength: 150 }), tick(n, 'mitName', 'Betreff mit dem Namen des Gastes beginnen'), field(n, 'name', 'Name für das Team, sehen Gäste nicht', { maxLength: 80 }),
+        el('div', {}, el('p', { className: 'lab' }, 'Aufbau'), el('div', { className: 'parts' }, n.bloecke.map((b, i) => btn([el('b', {}, NAMES[b.art]), el('span', {}, snippet(b))], () => choose(i), '')))), btn('Teil hinzufügen', () => adding(n.bloecke.length)),
+        ...(n.id ? [el('p', {}, sure('Entwurf löschen', 'Wirklich löschen?', async () => { dirty = false; clearTimeout(timer); await saving; await post('loeschen', { id: n.id }); list(); }))] : []));
+      missing(); panel.scrollTop = 0;
+    }
+    const COLOURS = [['', 'Hell'], ['rot', 'Rot'], ['sand', 'Sand']], ALIGN = [[false, 'Links'], [true, 'Mitte']];
+    function choose(i) {
+      const b = n.bloecke[i]; if (!b) return overview(); on = i; mark(true);
+      const kids = {
+        titel: () => [field(b, 'text', 'Titel', { maxLength: 200, rows: 2 }, 'textarea')],
+        text: () => { const f = field(b, 'text', 'Text', { maxLength: 8000, rows: 9 }, 'textarea'); return [f, el('p', {}, bold(f.querySelector('textarea')))]; },
+        gruss: () => [el('p', {}, 'Hier steht «Guten Tag» mit dem Namen des Gastes. Kennen wir den Namen nicht, steht «Liebe Gäste».')], linie: () => [],
+        zusage: () => [el('p', {}, 'Die Knöpfe öffnen die Seite der Eröffnungsfeier. Name und E-Mail des Gastes sind dort schon ausgefüllt. Die Antworten stehen unter «Eröffnungsfeier».'), tick(b, 'nurJa', 'Nur den Ja-Knopf zeigen')],
+        knopf: () => [field(b, 'text', 'Text auf dem Knopf', { maxLength: 60 }), field(b, 'link', 'Link', { maxLength: 500, inputMode: 'url' })],
+        bild: () => {
+          const file = el('input', { type: 'file', accept: 'image/*', onchange: async () => { const f = file.files[0]; if (!f) return; label.textContent = 'Wird geladen.'; try { b.foto = await photo(f); alarm(); changed(); } catch (e) { alarm(e); } if (on === i) choose(i); } }), label = el('span', {}, b.foto ? 'Anderes Foto wählen' : 'Foto wählen');
+          return [b.foto && el('img', { src: src(b.foto), alt: '' }), el('div', {}, el('span', { className: 'btn line file' }, label, file)), field(b, 'alt', 'Was ist auf dem Bild? Für Gäste, die keine Bilder sehen', { maxLength: 200 }), field(b, 'link', 'Link, freiwillig', { maxLength: 500, inputMode: 'url' }), i === 0 && tick(b, 'kopf', 'Ohne Logo darüber')];
+        },
+      }[b.art]();
+      const styles = { titel: [['', 'Normal'], ['rot', 'Rot']], text: [['', 'Normal'], ['gross', 'Gross'], ['klein', 'Klein'], ['liste', 'Mit Strich']], gruss: [['', 'Normal'], ['gross', 'Gross']], knopf: [['', 'Gefüllt'], ['linie', 'Nur Rand']] }[b.art];
+      panel.replaceChildren(...[el('header', {}, btn('Zurück', overview, 'plain'), el('b', {}, NAMES[b.art]), btn('↑', () => move(i, i - 1), 'sq', { disabled: !i, aria: { label: 'Nach oben' } }), btn('↓', () => move(i, i + 1), 'sq', { disabled: i === n.bloecke.length - 1, aria: { label: 'Nach unten' } })), ...kids,
+        b.art !== 'bild' && pick(b, 'farbe', 'Hintergrund', COLOURS, 'swatch'), !['bild', 'linie'].includes(b.art) && pick(b, 'mitte', 'Ausrichtung', ALIGN), styles && pick(b, 'stil', b.art === 'knopf' ? 'Form' : 'Schrift', styles),
+        el('p', { className: 'btns' }, btn('Danach etwas hinzufügen', () => adding(i + 1), 'plain'), btn('Teil entfernen', () => { const was = n.bloecke.splice(i, 1); overview(); changed(); toast('Der Teil ist entfernt.'); $('d-toast').append(btn('Rückgängig', () => { n.bloecke.splice(i, 0, ...was); choose(i); changed(); $('d-toast').classList.remove('show'); }, 'plain')); }, 'plain'))].flat(9).filter(Boolean));
+      panel.scrollTop = 0; if (matchMedia('(min-width:861px)').matches) panel.querySelector('textarea,input:not([type=file],[type=checkbox])')?.focus({ preventScroll: true });
+    }
+    // The new part takes the colour of its neighbour.
+    function adding(at) {
+      const near = n.bloecke[at - 1], l = look(near?.farbe ?? '', near?.mitte ?? true), put = (...all) => { n.bloecke.splice(at, 0, ...all); choose(at); changed(); };
+      panel.replaceChildren(el('header', {}, btn('Zurück', overview, 'plain'), el('b', {}, 'Was möchten Sie hinzufügen?')), el('div', { className: 'kinds' }, ['text', 'titel', 'bild', 'knopf', 'gruss', 'linie', 'zusage'].map(k => btn([el('i', { className: 'k-' + k }), NAMES[k]], () => put(k === 'bild' ? NEW.bild() : NEW[k](l)), ''))),
+        ...(data.events.length ? [el('p', { className: 'lab' }, 'Von der Website'), el('div', { className: 'parts' }, data.events.map(e => btn([el('b', {}, 'Event'), el('span', {}, e.titel)], () => put(...eventBlocks(e)), '')))] : [])); panel.scrollTop = 0;
+    }
     // Before testing and sending: saved, and nothing left empty. The server says what is missing.
-    const problem = (e, err) => { if (e.block >= 0) { sheet.close(); const b = blocks.children[e.block]; b?.classList.add('bad-one'); b?.scrollIntoView({ block: 'center' }); alarm(e); } else err.textContent = e.message; };
+    const problem = (e, err) => { if (e.block !== undefined) { sheet.close(); choose(e.block); alarm(e); } else err.textContent = e.message; };
     function test() {
       let known = ''; try { known = localStorage.getItem('news-test') ?? ''; } catch { /* private mode */ }
       const to = el('input', { value: known, inputMode: 'email', autocomplete: 'off' }), err = el('p', { className: 'err', role: 'alert' }), ok = el('button', { className: 'btn' }, 'Test senden');
@@ -109,15 +185,18 @@
     }
     async function go() {
       if (!n.id) dirty = true;
-      if (!await save()) return;
-      const err = el('p', { className: 'err wide', role: 'alert' }), sum = el('p', { className: 'sum wide' }), ok = el('button', { className: 'btn' }), all = el('input', { type: 'checkbox', checked: !n.gruppen.length }), ticks = data.gruppen.map(g => [g.name, el('input', { type: 'checkbox', checked: n.gruppen.includes(g.name) })]);
+      if (!await save()) return; await see();
+      if (n.sperre || n.fehlt.length) return show('Noch nicht bereit', n.sperre && el('p', { className: 'sum' }, n.sperrText), n.fehlt.length > 0 && [el('p', { className: 'gapped' }, 'Das fehlt noch:'), el('div', { className: 'parts' }, n.fehlt.map(x => btn([el('b', {}, x.block < 0 ? 'Betreff' : NAMES[n.bloecke[x.block].art]), el('span', {}, x.text)], () => { sheet.close(); choose(x.block); }, '')))]);
+      const err = el('p', { className: 'err wide', role: 'alert' }), sum = el('p', { className: 'sum wide' }), ok = el('button', { className: 'btn' }), all = el('input', { type: 'checkbox', checked: !n.gruppen.length });
+      // A group the draft was made for stays chosen, even while nobody is in it. Otherwise the draft would go to everybody.
+      const ticks = [...new Set([...data.gruppen.map(g => g.name), ...n.gruppen])].map(g => [g, el('input', { type: 'checkbox', checked: n.gruppen.includes(g) })]);
       const tick = (i, label) => el('label', { className: 'tick' }, i, label), lang = el('select', {}, [['', 'Alle Sprachen'], ['de', 'Deutsch'], ['en', 'Englisch']].map(([v, t]) => el('option', { value: v }, t))); lang.value = n.sprache;
       const day = el('input', { type: 'date' }), time = el('input', { type: 'time', step: 900, value: '11:00' }), now = el('input', { type: 'radio', name: 'when', checked: true }), later = el('input', { type: 'radio', name: 'when' }), at = el('div', { className: 'f', hidden: true }, wrap('Tag', day), wrap('Zeit', time)); let count = 0, turn = 0;
       const label = () => { ok.textContent = later.checked ? 'Versand planen' : `Jetzt an ${people(count)} senden`; ok.disabled = !count || !data.bereit; at.hidden = !later.checked; };
       async function choose(e) {
         if (e?.target === all && all.checked) ticks.forEach(([, i]) => { i.checked = false; }); else if (ticks.some(([, i]) => i.checked)) all.checked = false; if (!ticks.some(([, i]) => i.checked)) all.checked = true;
         n.gruppen = ticks.filter(([, i]) => i.checked).map(([g]) => g); n.sprache = lang.value; if (e) changed(); const mine = ++turn;
-        try { const r = await api('GET', `${NEWS}/anzahl?gruppen=${encodeURIComponent(n.gruppen.join('\n'))}&sprache=${n.sprache}`); if (mine !== turn) return; count = r.anzahl; sum.textContent = `${people(count)} ${count === 1 ? 'bekommt' : 'bekommen'} «${n.betreff || 'Ohne Betreff'}».`; label(); } catch (x) { err.textContent = x.message; }
+        try { const r = await api('GET', `${NEWS}/anzahl?gruppen=${encodeURIComponent(n.gruppen.join('\n'))}&sprache=${n.sprache}`); if (mine !== turn) return; count = r.anzahl; sum.textContent = `${people(count)} ${count === 1 ? 'bekommt' : 'bekommen'} «${n.betreff}».`; label(); } catch (x) { err.textContent = x.message; }
       }
       all.onchange = lang.onchange = choose; ticks.forEach(([, i]) => { i.onchange = choose; }); now.onchange = later.onchange = label;
       show('Senden', el('form', { className: 'f', noValidate: true, onsubmit: async e => {
@@ -127,18 +206,16 @@
           if (!await save()) throw new Error($('n-msg').textContent);
           const r = await post('senden', { id: n.id, rev: n.rev, ...(later.checked && { am: local(day.value, time.value) }) }); sheet.close(); toast(later.checked ? 'Der Versand ist geplant.' : 'Der Versand läuft.'); report(r.id);
         } catch (x) { problem(x, err); label(); }
-      } }, el('fieldset', { className: 'wide' }, el('legend', {}, 'An wen?'), tick(all, `Alle Angemeldeten (${num(data.angemeldet)})`), ticks.map(([g, i]) => tick(i, `${g} (${num(data.gruppen.find(x => x.name === g).anzahl)})`))), wrap('Sprache der Gäste', lang, 'wide'),
+      } }, el('fieldset', { className: 'wide' }, el('legend', {}, 'An wen?'), tick(all, `Alle Angemeldeten (${num(data.angemeldet)})`), ticks.map(([g, i]) => tick(i, `${g} (${num(data.gruppen.find(x => x.name === g)?.anzahl ?? 0)})`))), wrap('Sprache der Gäste', lang, 'wide'),
         el('fieldset', { className: 'wide' }, el('legend', {}, 'Wann?'), tick(now, 'Jetzt'), tick(later, 'Zu einem Zeitpunkt')), at, sum, !data.bereit && el('p', { className: 'wide' }, 'Der Versand ist noch nicht eingerichtet.'), err, el('div', { className: 'wide' }, ok, el('p', { className: 'hint' }, 'Was verschickt ist, kann man nicht zurückholen. Schicken Sie sich vorher am besten einen Test.'))));
       at.classList.add('wide'); label(); choose();
     }
-    const see = el('div', { className: 'see' }), size = (label, phone) => btn(label, () => { see.classList.toggle('phone', phone); [...see.querySelectorAll('.bar button')].forEach((b, i) => b.setAttribute('aria-pressed', String(!!i === phone))); }, 'plain', { aria: { pressed: String(!phone) } });
-    see.append(el('div', { className: 'bar' }, size('Computer', false), size('Handy', true)), frame);
-    const leave = async () => { if (!dirty || await save()) list(); };
-    page(el('div', { className: 'head' }, btn('Zurück', leave, 'plain'), el('h1', {}, 'Newsletter schreiben'), state, btn('Test senden', test), btn('Senden', go, 'btn')),
-      el('div', { className: 'work' }, el('div', { className: 'fields' }, field(n, 'betreff', 'Betreff', { maxLength: 150 }), field(n, 'vorschau', 'Vorschautext (steht im Postfach neben dem Betreff, freiwillig)', { maxLength: 150 }), el('label', { className: 'tick' }, hello, 'Mit Begrüssung, wenn möglich mit Namen'), blocks,
-        el('p', { className: 'lab' }, 'Hinzufügen'), el('div', { className: 'adds' }, add('Text', () => [EMPTY.text()]), add('Titel', () => [EMPTY.titel()]), add('Bild', () => [EMPTY.bild()]), add('Knopf', () => [EMPTY.knopf()]), add('Trennlinie', () => [EMPTY.linie()]), data.events.map(e => add(`Event: ${e.titel}`, () => eventBlocks(e)))),
-        n.id && el('p', {}, sure('Entwurf löschen', 'Wirklich löschen?', async () => { dirty = false; clearTimeout(timer); await saving; await post('loeschen', { id: n.id }); list(); }))), see));
-    draw(); look();
+    const view = el('div', { className: 'see' }), bar = el('div', { className: 'bar' }), size = (label, phone) => btn(label, () => { view.classList.toggle('phone', phone); [...bar.children].forEach((b, i) => b.setAttribute('aria-pressed', String(!!i === phone))); }, 'plain', { aria: { pressed: String(!phone) } });
+    bar.append(size('Computer', false), size('Handy', true)); view.append(bar, inbox, frame);
+    const work = el('div', { className: 'work' }, panel, view), leave = async () => { if (!dirty || await save()) list(); };
+    page(el('div', { className: 'head edit' }, btn('Zurück', leave, 'plain'), el('h1', {}, nameOf(n) === 'Ohne Betreff' ? 'Neuer Newsletter' : nameOf(n)), state, btn('Test senden', test), btn('Prüfen und senden', go, 'btn')),
+      el('div', { className: 'flip' }, btn('Inhalt', () => work.classList.remove('look')), btn('E-Mail ansehen', () => work.classList.add('look'))), work);
+    app.classList.add('wide-app'); overview(); see();
   }
   // A time in Winterthur, whatever the clock of this device says.
   function local(day, time) {
@@ -149,21 +226,21 @@
   // ---- on its way, and the results
   async function report(id) {
     let n; try { n = await api('GET', `${NEWS}/eins?id=${id}`); if (!data) data = await api('GET', NEWS); } catch (e) { return alarm(e); }
-    const box = el('div'), mine = page(top(n.betreff, btn('Zurück', list, 'plain')), box), alive = () => mine === screen;
+    const box = el('div'), mine = page(top(nameOf(n), btn('Zurück', list, 'plain')), el('div', { className: 'result' }, thumb(n), box)), alive = () => mine === screen;
     const act = (what, b, words) => async () => { try { n = { ...n, ...await post(what, { id, ...b }) }; if (words) toast(words); draw(); run(); } catch (e) { alarm(e); } };
     function draw() {
       const all = n.verschickt + n.offen, seen = n.geoeffnet + n.automatisch, busy = n.status === 'sendet' || n.status === 'angehalten';
-      const stat = (name, v, more) => el('div', {}, el('dt', {}, name), el('dd', {}, el('b', {}, v), more));
+      const stat = (name, v, more, part) => el('div', {}, el('dt', {}, name), el('dd', {}, el('b', {}, v), el('i', { className: 'meter', aria: { hidden: 'true' } }, Object.assign(el('i'), { style: `width:${Math.round(Math.min(1, part || 0) * 100)}%` })), more));
       box.replaceChildren(...[
         n.status === 'geplant' && [el('p', { className: 'lead' }, `Geplant für ${when(n.geplant)}, an ${groupName(n)}.`), el('div', { className: 'btns' }, btn('Planung aufheben und ändern', async () => { try { edit(await post('zurueckholen', { id })); } catch (e) { alarm(e); } }))],
         busy && [el('p', { className: 'lead' }, `${num(n.verschickt)} von ${num(all)} verschickt${n.status === 'angehalten' ? '. Der Versand ist angehalten.' : '.'}`), el('progress', { max: all || 1, value: n.verschickt, aria: { label: 'Verschickt' } }), n.problem && el('p', { className: 'note' }, n.problem),
           el('div', { className: 'btns' }, n.status === 'sendet' ? btn('Anhalten', act('anhalten', {})) : btn('Weiter senden', act('anhalten', { an: false }), 'btn')), n.status === 'sendet' && el('p', { className: 'hint' }, 'Sie können diese Seite schliessen. Der Versand geht von 8 bis 20 Uhr von selbst weiter, ist diese Seite offen, auch ausserhalb.')],
         n.status === 'gesendet' && el('p', { className: 'lead' }, `Verschickt am ${when(n.gesendet)}, an ${groupName(n)}.`),
-        n.verschickt > 0 && [el('dl', { className: 'nums' }, stat('Verschickt', num(n.verschickt), n.abgelehnt > 0 && `${num(n.abgelehnt)} ${n.abgelehnt === 1 ? 'Adresse' : 'Adressen'} ungültig`), stat('Geöffnet', share(seen, n.verschickt), people(seen)), stat('Geklickt', share(n.geklickt, n.verschickt), people(n.geklickt)), stat('Abgemeldet', num(n.abgemeldet))),
+        n.verschickt > 0 && [el('dl', { className: 'nums' }, stat('Verschickt', num(n.verschickt), n.abgelehnt > 0 && `${num(n.abgelehnt)} ${n.abgelehnt === 1 ? 'Adresse' : 'Adressen'} ungültig`, 1), stat('Geöffnet', share(seen, n.verschickt), people(seen), seen / n.verschickt), stat('Geklickt', share(n.geklickt, n.verschickt), people(n.geklickt), n.geklickt / n.verschickt), stat('Abgemeldet', num(n.abgemeldet), '', n.abgemeldet / n.verschickt)),
           el('p', { className: 'hint' }, n.automatisch > 0 ? `Davon ${n.automatisch === 1 ? 'eine Öffnung' : num(n.automatisch) + ' Öffnungen'} über Apple Mail. Apple lädt E-Mails auch dann, wenn sie niemand liest. Sicher geöffnet haben ${people(n.geoeffnet)}. Klicks sind am zuverlässigsten.` : 'Die Öffnungen sind ein Richtwert, weil manche Postfächer keine Bilder laden. Klicks sind am zuverlässigsten.'),
           n.unklar > 0 && !n.laeuft && el('p', { className: 'hint' }, `Bei ${people(n.unklar)} brach die Verbindung ab. Es ist nicht sicher, ob die E-Mail ankam, deshalb schicken wir sie nicht noch einmal.`),
           n.links.length > 0 && el('section', { className: 'group' }, el('h2', {}, 'Angeklickte Links'), el('table', {}, el('tbody', {}, n.links.map(l => el('tr', {}, el('td', {}, l.url), el('td', {}, people(l.personen))))))), seen > 0 && el('div', { className: 'btns' }, btn('Wer hat geöffnet?', readers))],
-        n.status !== 'entwurf' && el('p', { className: 'btns' }, btn('Als neuen Newsletter verwenden', () => { const { id: _, rev, ...copy } = n; edit(copy); }, 'plain')),
+        n.status !== 'entwurf' && el('p', { className: 'btns' }, btn('Als neuen Newsletter verwenden', () => { const { id: _, rev, ...copy } = n; edit({ ...copy, name: '', sperre: '' }); }, 'plain')),
       ].flat(9).filter(Boolean));
     }
     async function readers() {

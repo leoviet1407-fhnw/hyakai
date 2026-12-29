@@ -1,6 +1,6 @@
 // The newsletter: guests sign up and confirm by e-mail; the team builds it from blocks, tests, sends or plans it, and sees who opened it. Part of the API in booking-app.js.
 import { json, Problem, hash, newToken, text, isEmail } from './booking-help.js';
-import { newsHtml, newsPlain, linksOf, address } from './news-mail.js';
+import { newsHtml, newsPlain, linksOf, address, missing, subjectOf } from './news-mail.js';
 import { comingEvents, eventId, whenText } from './events.js';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, GIF = Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'), x => x.charCodeAt(0));
@@ -14,26 +14,29 @@ export function newsRoutes({ store, load, mail, limit, siteUrl, clock, pause = 3
   const line = (v, max) => text(v, max).replace(/\s+/g, ' ');
   const web = v => { const s = line(v, 500); if (!s) return ''; try { const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(s) ? s : 'https://' + s); if (/^(https?|mailto|tel):$/.test(u.protocol)) return u.href; } catch { /* below */ } return ''; };
 
+  const style = (x, ...stile) => ({ farbe: ['rot', 'sand'].includes(x.farbe) ? x.farbe : '', mitte: x.mitte === true, ...(stile.length && { stil: stile.includes(x.stil) ? x.stil : '' }) });
   const read = b => ({
-    subject: line(b.betreff, 150), preview: line(b.vorschau, 150), hello: b.gruss !== false,
+    name: line(b.name, 80), subject: line(b.betreff, 150), preview: line(b.vorschau, 150), named: b.mitName === true,
     groups: [...new Set((Array.isArray(b.gruppen) ? b.gruppen : []).map(g => line(g, 40)).filter(Boolean))].slice(0, 50), lang: ['de', 'en'].includes(b.sprache) ? b.sprache : '',
     blocks: (Array.isArray(b.bloecke) ? b.bloecke : []).slice(0, 40).flatMap(x => ({
-      titel: () => [{ art: 'titel', text: line(x.text, 200) }], text: () => [{ art: 'text', text: text(x.text, 8000) }], linie: () => [{ art: 'linie' }],
-      bild: () => [{ art: 'bild', foto: idOf(x.foto), alt: line(x.alt, 200), link: web(x.link) }], knopf: () => [{ art: 'knopf', text: line(x.text, 60), link: web(x.link) }],
+      titel: () => [{ art: 'titel', text: line(x.text, 200), ...style(x, 'rot') }], text: () => [{ art: 'text', text: text(x.text, 8000), ...style(x, 'gross', 'klein', 'liste') }], gruss: () => [{ art: 'gruss', ...style(x, 'gross') }], linie: () => [{ art: 'linie', ...style(x) }],
+      bild: () => [{ art: 'bild', foto: idOf(x.foto), alt: line(x.alt, 200), link: web(x.link), kopf: x.kopf === true }], knopf: () => [{ art: 'knopf', text: line(x.text, 60), link: web(x.link), ...style(x, 'linie') }], zusage: () => [{ art: 'zusage', nurJa: x.nurJa === true, ...style(x) }],
     }[x?.art] ?? (() => []))()),
   });
-  function complete(n) {
-    if (!n.subject) throw new Problem(400, 'betreff', 'Bitte schreiben Sie einen Betreff.');
-    if (!n.blocks.some(b => b.art !== 'linie')) throw new Problem(400, 'leer', 'Der Newsletter ist noch leer.');
-    const say = { titel: b => !b.text && 'Ein Titel ist noch leer.', text: b => !b.text && 'Ein Text ist noch leer.', bild: b => !b.foto && 'Bei einem Bild fehlt noch das Foto.', knopf: b => (!b.text && 'Ein Knopf hat noch keinen Text.') || (!b.link && `Beim Knopf «${b.text}» fehlt noch ein gültiger Link.`) };
-    for (const [i, b] of n.blocks.entries()) { const bad = say[b.art]?.(b); if (bad) throw new Problem(400, 'block', bad, null, { block: i }); }
+  // Drafts that must not go out by accident. entwurf: the team releases it first · extern: goes out another way, never from here · zusagen: only for guests who said yes, which the newsletter cannot choose yet
+  const LOCKS = { entwurf: 'Dieser Entwurf ist gesperrt. Geben Sie ihn zuerst frei.', extern: 'Diese E-Mail wird nicht von hier verschickt, damit niemand sie zweimal bekommt.', zusagen: 'Diese E-Mail ist nur für Gäste, die zugesagt haben. Der Newsletter kann diese Gäste noch nicht auswählen.' };
+  // forAll: for the guests, not only a test. There a gap may still be open.
+  async function complete(n, forAll) {
+    if (forAll && n.lock) throw new Problem(409, 'gesperrt', LOCKS[n.lock]);
+    const bad = missing(n).find(x => forAll || !x.text.startsWith('Noch offen')); if (bad) throw new Problem(400, 'block', bad.text, null, { block: bad.block });
+    if (forAll && n.blocks.some(b => b.art === 'zusage')) { const p = await store.party(); if (!(p?.open && clock().day <= (p.until || p.day))) throw new Problem(409, 'feier', 'Die Seite für die Antworten ist noch zu. Öffnen Sie zuerst unter «Eröffnungsfeier» die Anmeldung.'); }
   }
   function compose({ d, say }, n, to) {
     const lang = to.lang === 'en' ? 'en' : 'de', leave = link('nein', to.token, lang), of = `${siteUrl}api/newsletter/`;
-    const o = { n, name: to.name, texts: d.texts, say: say[lang], lang, siteUrl, leave, track: to.send && { pixel: `${of}bild?s=${to.send}`, link: k => `${of}link?s=${to.send}&n=${k}` } };
-    return { to: to.email, subject: n.subject, text: newsPlain(o), html: newsHtml(o), fromName: d.texts.brand, headers: { 'List-Unsubscribe': `<${of}abmelden?t=${to.token}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } };
+    const o = { n, name: to.name, email: to.email, texts: d.texts, say: say[lang], lang, siteUrl, leave, track: to.send && { pixel: `${of}bild?s=${to.send}`, link: k => `${of}link?s=${to.send}&n=${k}` } };
+    return { to: to.email, subject: subjectOf(n, to.name), text: newsPlain(o), html: newsHtml(o), fromName: d.texts.brand, headers: { 'List-Unsubscribe': `<${of}abmelden?t=${to.token}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } };
   }
-  const view = n => ({ id: n.id, rev: n.rev, betreff: n.subject, vorschau: n.preview, gruss: n.hello, bloecke: n.blocks, gruppen: n.groups, sprache: n.lang, status: n.status, geaendert: n.changed, geplant: n.plan, gesendet: n.started, problem: n.problem, laeuft: n.busy, verschickt: n.sent, abgelehnt: n.refused, unklar: n.unclear, offen: n.left, geoeffnet: n.opened, automatisch: n.auto, geklickt: n.clicked, abgemeldet: n.gone });
+  const view = n => ({ id: n.id, rev: n.rev, name: n.name, betreff: n.subject, vorschau: n.preview, mitName: n.named, sperre: n.lock, sperrText: LOCKS[n.lock] ?? '', fehlt: missing(n), bloecke: n.blocks, gruppen: n.groups, sprache: n.lang, status: n.status, geaendert: n.changed, geplant: n.plan, gesendet: n.started, problem: n.problem, laeuft: n.busy, verschickt: n.sent, abgelehnt: n.refused, unklar: n.unclear, offen: n.left, geoeffnet: n.opened, automatisch: n.auto, geklickt: n.clicked, abgemeldet: n.gone });
   const one = async id => { const n = await store.newsOne(text(id, 40)); if (!n) throw new Problem(404, 'id', 'Diesen Newsletter gibt es nicht mehr.'); return n; };
   const late = () => new Problem(409, 'version', 'Jemand anderes hat diesen Newsletter inzwischen geändert. Bitte öffnen Sie ihn neu.');
 
@@ -109,26 +112,32 @@ export function newsRoutes({ store, load, mail, limit, siteUrl, clock, pause = 3
     },
     'POST /api/team/newsletter/speichern': async ({ body }) => {
       const id = body.id ? text(body.id, 40) : crypto.randomUUID();
-      if (!await store.newsSave({ id, ...read(body) }, body.id ? Number(body.rev) || -1 : 0)) throw late();
+      const fresh = !body.id || body.neu === true;
+      if (fresh && !idOf(id)) throw new Problem(400, 'id', 'Diese Datei passt nicht.');
+      if (!await store.newsSave({ id, ...read(body), lock: fresh && Object.hasOwn(LOCKS, body.sperre ?? '') ? body.sperre : '' }, fresh ? 0 : Number(body.rev) || -1)) throw late();
       return json(view(await one(id)));
     },
+    // Only a draft of the first kind can be released.
+    'POST /api/team/newsletter/freigeben': async ({ body }) => { const n = await one(body.id); if (n.lock && n.lock !== 'entwurf') throw new Problem(409, 'gesperrt', LOCKS[n.lock]); await store.newsUnlock(n.id); return json(view(await one(n.id))); },
     'POST /api/team/newsletter/loeschen': async ({ body }) => { await store.newsDrop(text(body.id, 40)); return json({ ok: true }); },
     'POST /api/team/newsletter/ansicht': async ({ body }) => {
       const { d, say } = await load(), lang = body.sprache === 'en' ? 'en' : 'de';
-      return json({ html: newsHtml({ n: read(body), texts: d.texts, say: say[lang], lang, siteUrl: './', leave: '#', marks: true }) });
+      const n = read(body);
+      return json({ fehlt: missing(n), html: newsHtml({ n, name: body.beispiel === true ? 'Anna Muster' : '', texts: d.texts, say: say[lang], lang, siteUrl: './', leave: '#', marks: true }) });
     },
     'POST /api/team/newsletter/test': async ({ body }) => {
-      need(); const n = read(body), all = [...new Set(text(body.an, 1000).split(/[\s,;]+/).filter(Boolean))]; complete(n);
+      need(); const n = read(body), all = [...new Set(text(body.an, 1000).split(/[\s,;]+/).filter(Boolean))]; await complete(n);
       if (!all.length || all.length > 5 || !all.every(isEmail)) throw new Problem(400, 'an', 'Bitte geben Sie eine bis fünf gültige E-Mail-Adressen an.');
       await limit('newstest', 20, 3600); const now = await load();
-      try { for (const email of all) await mail({ ...compose(now, n, { email, name: '', lang: n.lang, token: '0'.repeat(48) }), subject: 'Test: ' + n.subject }); }
+      try { for (const email of all) await mail({ ...compose(now, n, { email, name: 'Anna Muster', lang: n.lang, token: '0'.repeat(48) }), subject: 'Test: ' + subjectOf(n, 'Anna Muster') }); }
       catch (e) { console.error('newsletter test:', e.message); throw new Problem(502, 'versand', 'Der Test konnte nicht verschickt werden. Bitte prüfen Sie die Adresse und versuchen Sie es noch einmal.'); }
       return json({ ok: true, anzahl: all.length });
     },
     // am: a time in the future, or empty for now
     'POST /api/team/newsletter/senden': async ({ body }) => {
-      need(); const n = await one(body.id), rev = Number(body.rev) || 0; complete(n);
+      need(); const n = await one(body.id), rev = Number(body.rev) || 0;
       if (n.status !== 'entwurf') throw new Problem(409, 'gesendet', 'Dieser Newsletter ist schon geplant oder unterwegs.');
+      await complete(n, true);
       if (!await store.newsCount(n.groups, n.lang)) throw new Problem(409, 'niemand', 'In dieser Auswahl ist noch niemand angemeldet.');
       if (body.am) {
         const at = new Date(body.am); if (!(at > Date.now()) || at > Date.now() + 366 * 864e5) throw new Problem(400, 'am', 'Bitte wählen Sie einen Zeitpunkt, der noch kommt.');

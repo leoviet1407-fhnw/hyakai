@@ -39,12 +39,13 @@ export function newsStore({ query, isId }) {
     // rev 0: a new one. Only drafts can be changed or deleted.
     async newsSave(n, rev) {
       if (!isId(n.id)) return false;
-      const v = [n.id, n.subject, n.preview, n.hello, JSON.stringify(n.blocks), n.groups, n.lang];
-      return (rev ? await query("update newsletters set subject = $2, preview = $3, hello = $4, blocks = $5, groups = $6, lang = $7, changed = now(), rev = rev + 1 where id = $1 and rev = $8 and status = 'entwurf'", [...v, rev]) : await query('insert into newsletters (id, subject, preview, hello, blocks, groups, lang) values ($1,$2,$3,$4,$5,$6,$7) on conflict do nothing', v)).rowCount === 1;
+      const v = [n.id, n.subject, n.preview, n.named, JSON.stringify(n.blocks), n.groups, n.lang, n.name];
+      return (rev ? await query("update newsletters set subject = $2, preview = $3, named = $4, blocks = $5, groups = $6, lang = $7, name = $8, changed = now(), rev = rev + 1 where id = $1 and rev = $9 and status = 'entwurf'", [...v, rev]) : await query('insert into newsletters (id, subject, preview, named, blocks, groups, lang, name, lock) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict do nothing', [...v, n.lock])).rowCount === 1;
     },
+    async newsUnlock(id) { await query("update newsletters set lock = '' where id = $1 and lock = 'entwurf'", [id]); },
     async newsDrop(id) { if (isId(id)) await query("delete from newsletters where id = $1 and status = 'entwurf'", [id]); },
-    async newsStart(id, rev) { return (await query("update newsletters set status = 'sendet', started = now(), plan = null where id = $1 and rev = $2 and status = 'entwurf'", [id, rev])).rowCount === 1; },
-    async newsPlan(id, rev, at) { return (await query("update newsletters set status = 'geplant', plan = $3 where id = $1 and rev = $2 and status = 'entwurf'", [id, rev, at])).rowCount === 1; },
+    async newsStart(id, rev) { return (await query("update newsletters set status = 'sendet', started = now(), plan = null where id = $1 and rev = $2 and status = 'entwurf' and lock = ''", [id, rev])).rowCount === 1; },
+    async newsPlan(id, rev, at) { return (await query("update newsletters set status = 'geplant', plan = $3 where id = $1 and rev = $2 and status = 'entwurf' and lock = ''", [id, rev, at])).rowCount === 1; },
     async newsUnplan(id) { return (await query("update newsletters set status = 'entwurf', plan = null where id = $1 and status = 'geplant'", [id])).rowCount === 1; },
     async newsHalt(id, on, problem = '') { await query(`update newsletters set status = $2, problem = $3 where id = $1 and status = $4`, [id, on ? 'angehalten' : 'sendet', problem, on ? 'sendet' : 'angehalten']); },
     async newsProblem(id, problem) { await query('update newsletters set problem = $2 where id = $1', [id, problem]); },

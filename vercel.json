@@ -43,6 +43,15 @@
       ]
     },
     {
+      "source": "/(raleway|manrope)\\.woff2",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
+    },
+    {
       "source": "/(.*)",
       "headers": [
         {
