@@ -1,9 +1,11 @@
 import { peak } from './booking-core.js';
+import { newsMemory } from './news-memory.js';
 // Keeps bookings in memory. Used by the preview and the tests; `save` lets the preview remember them on this device.
 export function memoryStore({ list = [], save = () => {}, saved = {}, keepMenus = () => {}, groups = [], keepGroups = () => {}, photos = {}, keepPhotos = () => {}, versions = [], keepVersions = () => {}, party, partyGuests = [], blocks = [] } = {}) {
   const hits = new Map(), order = (a, b) => a.day.localeCompare(b.day) || a.start - b.start, copy = r => r && structuredClone(r);
   for (const r of list) { r.rev ??= 1; r.note ??= ''; r.links ??= []; r.at ??= new Date().toISOString(); }
   const fits = (r, seats) => seats === undefined || peak(list.filter(x => x.floor === r.floor && x.day === r.day && x.id !== r.id), r.start, r.end) + r.guests <= seats;
+  const news = newsMemory();
   return {
     async add(r, seats) { if (!fits(r, seats)) return false; list.push({ ...r, rev: 1, links: [], at: new Date().toISOString() }); save(list); return true; },
     async change(r, rev, seats) {
@@ -42,7 +44,7 @@ export function memoryStore({ list = [], save = () => {}, saved = {}, keepMenus 
     },
     async versions() { return versions.map(({ content, ...v }) => v).reverse(); },
     async version(id) { return versions.find(v => v.id === id)?.content; },
-    async usedText() { return JSON.stringify([saved, versions]); },
+    async usedText() { return JSON.stringify([saved, versions, news.newsText()]); },
     async addPhoto(id, data) { photos[id] = data; keepPhotos(photos); },
     async photo(id) { return photos[id]; },
     async keepPhotos(ids) { for (const id in photos) if (!ids.includes(id)) delete photos[id]; keepPhotos(photos); },
@@ -62,6 +64,7 @@ export function memoryStore({ list = [], save = () => {}, saved = {}, keepMenus 
     async partyCame(email, came) { partyGuests = partyGuests.map(x => x.email === email ? { ...x, came } : x); },
     async partySweep(day, limit) { partyGuests = partyGuests.map(x => x.diet && (x.day > day ? x.day : day) < limit ? { ...x, diet: '' } : x); },
     async partyRemove(email) { partyGuests = partyGuests.filter(x => x.email !== email); },
+    ...news,
     async hit(k, seconds) { const now = Date.now(), a = (hits.get(k) ?? []).filter(t => t > now - seconds * 1000); a.push(now); hits.set(k, a); return a.length; },
   };
 }

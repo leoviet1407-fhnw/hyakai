@@ -31,3 +31,11 @@ alter table reservations add column if not exists links text[] not null default 
 alter table reservations add column if not exists reminded boolean not null default false;
 -- Times without online bookings. floor '' means both.
 create table if not exists blocks (id uuid primary key, floor text not null, day text not null, start_min int not null, end_min int not null, note text not null default '');
+-- The newsletter. confirmed stays empty until the guest presses the link in the first e-mail. Who leaves is deleted; only a fingerprint of the address stays, so an import cannot bring them back.
+create table if not exists news_people (id uuid primary key, email text not null unique, name text not null default '', groups text[] not null default '{}', lang text not null, token text not null unique, asked timestamptz not null default now(), confirmed timestamptz);
+create table if not exists news_left (mark text primary key, at timestamptz not null default now());
+-- status: entwurf, geplant, sendet, angehalten, gesendet. busy: until when somebody is sending it right now. groups empty: everybody.
+create table if not exists newsletters (id uuid primary key, rev int not null default 1, subject text not null, preview text not null, hello boolean not null, blocks jsonb not null, groups text[] not null default '{}', lang text not null default '', status text not null default 'entwurf', changed timestamptz not null default now(), plan timestamptz, started timestamptz, busy timestamptz, problem text not null default '');
+-- Who got which one. id is the key in the picture and links of that e-mail. status: sending (no answer yet), sent, refused. auto: only opened by Apple's servers so far.
+create table if not exists news_sends (id uuid primary key, newsletter uuid not null, person uuid not null, status text not null, at timestamptz not null default now(), opened timestamptz, auto boolean not null default false, clicks int[] not null default '{}', gone boolean not null default false, unique (newsletter, person));
+create index if not exists news_sends_person on news_sends (person);

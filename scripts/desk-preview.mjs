@@ -27,6 +27,6 @@ const page = `<!DOCTYPE html>
 #demo{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;padding:6px 16px;background:var(--gold);font-size:15px;font-weight:600}</style></head><body>
 <div id="demo"><span>Preview with made-up guests and hours. It is Friday, 5 February 2027, shortly after 19:00. Nothing is sent or saved.</span><button type="button" class="plain" id="demo-book">Let a guest book online</button></div>
 ${deskView}
-<script>${bundle(['booking-core.js', 'words.js', 'menu.js', 'hours.js', 'rules.js', 'texts.js', 'content.js', 'booking-help.js', 'desk.js', 'booking-app.js', 'store-memory.js'], sample).replaceAll('</script', '<\\/script')}</script>
+<script>${bundle(['booking-core.js', 'words.js', 'menu.js', 'hours.js', 'rules.js', 'texts.js', 'content.js', 'booking-help.js', 'desk.js', 'news-mail.js', 'news.js', 'booking-app.js', 'news-memory.js', 'store-memory.js'], sample).replaceAll('</script', '<\\/script')}</script>
 <script>${src('desk-client.js')}</script></body></html>`;
 writeFileSync('desk-preview.html', page);

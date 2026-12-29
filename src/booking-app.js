@@ -6,9 +6,11 @@ import { PARTS, liveContent, rulesOf, same } from './content.js';
 import { WORDS, speak, cancelTerm } from './words.js';
 import { json, Problem, hash, newToken, text, isEmail, niceDay } from './booking-help.js';
 import { deskRoutes } from './desk.js';
+import { newsRoutes } from './news.js';
 
-export function createApp({ base, first, store, mail, mails = true, team, siteUrl, notify, clock = () => zurichNow() }) {
+export function createApp({ base, first, store, mail, mails = true, team, siteUrl, notify, newsMail, newsPace, clock = () => zurichNow() }) {
   // mails: is there a mail service at all?
+  // newsMail: sends the newsletter; without it nobody can sign up · newsPace: how fast, for tests
   // base: content/booking.json · first: the content until the team publishes its own (content.js). load() gives what applies right now.
   const FLOORS = ['og', 'eg'];
   const pick = (all, draft) => Object.fromEntries(Object.keys(PARTS).flatMap(k => { const x = (draft && all['draft:' + k]) || all[k]; return x ? [[k, x.menu]] : []; }));
@@ -74,6 +76,7 @@ export function createApp({ base, first, store, mail, mails = true, team, siteUr
   }
   const limit = async (key, max, seconds) => { if (await store.hit(key, seconds) > max) throw new Problem(429, 'zu-viele', 'errOften'); };
 
+  const desk = deskRoutes({ store, load, clock, letter, linkOf, mails, cancelled });
   const routes = {
     'GET /api/zeiten': async ({ q }) => json({ zeiten: (await times((await load()).cfg, ask(q))).map(t => toTime(t.start)) }),
     'POST /api/reservieren': async ({ body, ip, lang }) => {
@@ -112,7 +115,9 @@ export function createApp({ base, first, store, mail, mails = true, team, siteUr
       return json({ ok: true }, 200, { 'set-cookie': cookie });
     },
     'POST /api/team/logout': async () => json({ ok: true }, 200, { 'set-cookie': team.logout() }),
-    ...deskRoutes({ store, load, clock, letter, linkOf, mails, cancelled }),
+    ...desk,
+    'GET /api/taeglich': async x => { await store.newsSweep(); return desk['GET /api/taeglich'](x); },
+    ...newsRoutes({ store, load, mail: newsMail, limit, siteUrl, clock, ...newsPace }),
     // The editor. It works on a draft; guests see it after publishing. stand: which version of each draft part this is.
     'GET /api/team/inhalt': async () => json(await draft()),
     'POST /api/team/entwurf': async ({ body }) => {
@@ -165,22 +170,23 @@ export function createApp({ base, first, store, mail, mails = true, team, siteUr
     return { inhalt: parts(liveContent(first, pick(all, true), base)), live: parts(liveContent(first, pick(all), base)), eigen: Object.keys(pick(all, true)), stand: Object.fromEntries(Object.keys(PARTS).filter(k => all['draft:' + k]).map(k => [k, all['draft:' + k].version])), versionen: (await store.versions()).map(v => ({ id: v.id, am: v.at, geaendert: v.changed })) };
   }
 
-  return async function handle(request, { ip = '' } = {}) {
+  return async function handle(request, { ip = '', agent = request.headers.get('user-agent') ?? '' } = {}) {
     const lang = new URL(request.url).searchParams.get('lang') === 'en' ? 'en' : 'de';
     try {
       const url = new URL(request.url), key = `${request.method} ${url.pathname}`, route = Object.hasOwn(routes, key) && routes[key];
       if (!route) throw new Problem(404, 'pfad', 'Nicht gefunden.');
       if (url.pathname.startsWith('/api/team/') && !/\/log(in|out)$/.test(url.pathname) && !await team.allowed(request)) throw new Problem(401, 'anmelden', 'Bitte melden Sie sich an.');
       let body = {};
-      if (request.method === 'POST') {
+      // Mail programs that leave the newsletter for a guest send a form; the address alone says which one.
+      if (request.method === 'POST' && !(url.pathname === '/api/newsletter/abmelden' && url.searchParams.has('t'))) {
         // Requiring JSON also stops other websites from posting forms here.
         if (!request.headers.get('content-type')?.startsWith('application/json')) throw new Problem(415, 'format', 'Falsches Format.');
         const raw = await request.text();
-        if (raw.length > ({ '/api/team/entwurf': 300000, '/api/team/foto': 950000 }[url.pathname] ?? 10000)) throw new Problem(413, 'format', 'Zu gross.');
+        if (raw.length > ({ '/api/team/newsletter/import': 400000, '/api/team/newsletter/speichern': 60000, '/api/team/newsletter/ansicht': 60000, '/api/team/newsletter/test': 60000, '/api/team/entwurf': 300000, '/api/team/foto': 950000 }[url.pathname] ?? 10000)) throw new Problem(413, 'format', 'Zu gross.');
         try { body = JSON.parse(raw); } catch { throw new Problem(400, 'format', 'Falsches Format.'); }
         if (!body || typeof body !== 'object') throw new Problem(400, 'format', 'Falsches Format.');
       }
-      return await route({ q: Object.fromEntries(url.searchParams), body, ip, lang });
+      return await route({ q: Object.fromEntries(url.searchParams), body, ip, lang, agent });
     } catch (e) {
       if (e instanceof Problem && !WORDS[e.message]) return json({ fehler: e.message, code: e.code, ...e.more }, e.status);
       if (!(e instanceof Problem)) console.error(e);

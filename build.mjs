@@ -15,7 +15,7 @@ const logo = readFileSync('src/logo.svg', 'utf8').trim(), first = firstContent(c
 
 rmSync(out, { recursive: true, force: true }); mkdirSync(out);
 cpSync('public', out, { recursive: true });
-const files = ['style.css', 'editor.css', 'site.js', 'common.js', 'booking.js', 'buffet.js', 'groups.js', 'editor.js', 'editor-frame.js', 'staff-nav.css', 'desk.css', 'desk-client.js', 'party.css', 'party-guest.js', 'party-list.js', ...(preview ? ['preview.js'] : [])];
+const files = ['style.css', 'editor.css', 'site.js', 'common.js', 'booking.js', 'buffet.js', 'groups.js', 'editor.js', 'editor-frame.js', 'staff-nav.css', 'desk.css', 'desk-client.js', 'party.css', 'party-guest.js', 'party-list.js', 'news-sign.js', 'news.css', 'news-client.js', ...(preview ? ['preview.js'] : [])];
 for (const f of files) cpSync('src/' + f, `${out}/${f}`);
 
 // The kit lets the editor draw every page in the browser, with exactly the code the server uses.
@@ -24,12 +24,12 @@ const kit = `const base = ${JSON.stringify({ c, b, logo })};\nwindow.hyakaiKit =
 const build = lang => site({ c, d: liveContent(first, {}, b), lang, preview, siteUrl, logo });
 if (preview) {
   // The real booking code, running in the browser with sample tables instead of the database.
-  writeFileSync(`${out}/preview-api.js`, bundle([...KIT, 'booking-help.js', 'desk.js', 'booking-app.js', 'store-memory.js'], kit + readFileSync('src/preview-api.js', 'utf8')));
+  writeFileSync(`${out}/preview-api.js`, bundle([...KIT, 'booking-help.js', 'desk.js', 'news-mail.js', 'news.js', 'booking-app.js', 'news-memory.js', 'store-memory.js'], kit + readFileSync('src/preview-api.js', 'utf8')));
   const search = '<meta name="claude:search" content="Preview of the Hyakai restaurant website in German and English. A building at dusk is the homepage; pressing a floor opens its menu page. Includes a booking form, contact, legal and staff pages with a page editor. Black, red, warm white and amber gold colours."><link rel="stylesheet" href="staff-nav.css"><link rel="stylesheet" href="editor.css">';
   const de = build('de'), en = build('en');
   // English waits in a template and takes the place of the German page when it is chosen.
   const swap = "<script>{let l;try{l=sessionStorage.getItem('lang')}catch{}if(l==='en'){const t=document.getElementById('en');document.documentElement.lang='en';document.getElementById('de').replaceChildren(t.content)}}</script>";
-  writeFileSync(`${out}/index.html`, `${de.head('Hyakai website', 'home', search)}<body class="home"><div id="de">${de.views()}</div><template id="en">${en.views()}</template>${swap}${de.scripts(['preview-api', 'site', 'common', 'booking', 'buffet', 'groups', 'editor', 'preview'])}</body></html>`);
+  writeFileSync(`${out}/index.html`, `${de.head('Hyakai website', 'home', search)}<body class="home"><div id="de">${de.views()}</div><template id="en">${en.views()}</template>${swap}${de.scripts(['preview-api', 'site', 'common', 'booking', 'buffet', 'groups', 'news-sign', 'editor', 'preview'])}</body></html>`);
 } else {
   writeFileSync(`${out}/kit.js`, bundle(KIT, kit));
   for (const lang of ['de', 'en']) {

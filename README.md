@@ -17,6 +17,8 @@ Environment variables, never files in this repository:
 | `SESSION_SECRET` | Optional. Without it, the database makes and keeps its own key for staff logins. |
 | `BOOKING_EMAIL` | Where new reservations and group requests are sent |
 | `RESEND_API_KEY`, `MAIL_FROM` | E-mail service. Without them nothing is sent. |
+| `NEWSLETTER_USER`, `NEWSLETTER_PASSWORD` | The mailbox at Hostpoint that sends the newsletter. Without them guests see no newsletter and nothing can be sent. |
+| `NEWSLETTER_FROM`, `SMTP_HOST`, `SMTP_PORT` | Optional: another sender address or mail server. Normally the mailbox itself, `asmtp.mail.hostpoint.ch`, 465. |
 | `LIVE` | `1` when the site opens to guests: removes the preview bar and lets search engines in. The editor lists what is still open under "Noch offen". |
 | `SITE_URL` | Address with a `/` at the end. On Vercel, `siteUrl` from `content/site.json` is used once `LIVE` is `1`; before that, the test address. |
 | `TRUST_PROXY` | `1` behind a hosting proxy, for `npm start` only |
@@ -57,6 +59,15 @@ Environment variables, never files in this repository:
 - Arrival times are optional and set in `gaeste.html`, each with its own places. Food notes (health data, saved only with a tick) are deleted two days after the party: the daily cron job in `vercel.json` opens `/api/party`, which does it.
 - "Datei für E-Mails" downloads `party-guests.csv` (email, name, persons, slot, cancel, came) for the reminder and the thank-you. `cancel` is the guest's personal link, `einladung.html#antwort=TOKEN`: it shows the answer, and a button there cancels. Keep this file private.
 - One answer per e-mail address; the newest counts. Texts are in `src/party-guest.js`, rules in `src/party.js`. `node scripts/party-preview.mjs` makes a preview in one file.
+
+## Newsletter
+- Guests sign up on the homepage or on `newsletter.html` and confirm with the link in the first e-mail. Opening a link changes nothing by itself, because mail scanners open links too; the button on the page does.
+- `newsletter-team.html`: the builder (blocks, photos, live preview, test), sending now or at a time, results, contacts and their import. `src/news.js` is the API, `src/news-mail.js` draws the e-mail, `src/news-client.js` and `src/news.css` the page.
+- Sending: one e-mail per guest, 1,200 an hour, through `server/smtp.mjs`. Everybody is marked in `news_sends` before their e-mail goes out, so a stopped sending goes on without anyone getting it twice. If the connection breaks in the middle of one e-mail, that one is not repeated. After five refused addresses in a row the sending stops and waits for the team.
+- Who keeps it going: the open staff page, and the timer `/api/newsletter/weiter` in `vercel.json` (every 15 minutes, 6 to 19 h UTC). The timer and `maxDuration` 800 need Vercel Pro; on Hobby the deployment fails.
+- Results: an invisible picture counts opens, the links count clicks. Apple Mail loads the picture unread and calls itself only "Mozilla/5.0"; that is counted apart. Real bounces arrive as e-mails in the mailbox and are not counted.
+- Who leaves is deleted; only a checksum of the address stays, so an import cannot bring them back.
+- `node scripts/news-preview.mjs` makes a preview in one file with made-up contacts.
 
 ## Design rules
 - Colours: Oni Red #C51620, Deep Black #0B0B0B, Warm White #F8F5EB, Amber Gold #D4A154.

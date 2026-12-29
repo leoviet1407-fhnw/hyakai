@@ -1,0 +1,5 @@
+// The team's newsletter page (newsletter-team.html). A page of its own like team.html; the screens are drawn by news-client.js.
+import { staffNav } from './staff-nav.js';
+export const newsView = `<div id="news"><p id="n-login" hidden>Bitte <a href="team.html">melden Sie sich zuerst an</a> und öffnen Sie diese Seite dann noch einmal.</p><p id="n-msg" class="bad" role="alert" hidden></p><main id="n-app" tabindex="-1"></main><dialog id="d-sheet"></dialog><div id="d-toast" role="status"></div></div>`;
+export const newsPage = `<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Newsletter | Hyakai</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0B0B0B"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="staff-nav.css"><link rel="stylesheet" href="desk.css"><link rel="stylesheet" href="news.css"></head><body>${staffNav('newsletter-team')}${newsView}<script src="news-client.js"></script></body></html>`;

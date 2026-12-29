@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
+import { newsStore } from './news-store.mjs';
 import { peak } from '../src/booking-core.js';
 
 // onPool: lets the host look after idle connections.
@@ -97,7 +98,7 @@ export async function postgresStore(url, onPool) {
     },
     async versions() { return (await query('select id, created_at, changed from versions order by id desc')).rows.map(r => ({ id: r.id, at: r.created_at.toISOString(), changed: r.changed })); },
     async version(id) { return (await query('select content from versions where id = $1', [id])).rows[0]?.content; },
-    async usedText() { return JSON.stringify((await query('select menu x from menus union all select content from versions')).rows); },
+    async usedText() { return JSON.stringify((await query('select menu x from menus union all select content from versions union all select blocks from newsletters')).rows); },
     // The key that signs staff logins. Made once, on the first start.
     async secret() {
       await query("insert into settings (key, value) values ('session', $1) on conflict do nothing", [randomBytes(32).toString('hex')]);
@@ -131,6 +132,7 @@ export async function postgresStore(url, onPool) {
     // Deletes what guests wrote about food once their party day (or a later new one) is before the limit.
     async partySweep(day, limit) { await query("update party_guests set diet = '' where diet <> '' and day < $2 and $1 < $2", [day, limit]); },
     async partyRemove(email) { await query('delete from party_guests where email = $1', [email]); },
+    ...newsStore({ query, isId }),
     async hit(key, seconds) {
       await query("delete from attempts where at < now() - interval '1 day'");
       await query('insert into attempts (key) values ($1)', [key]);

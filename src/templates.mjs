@@ -10,8 +10,9 @@ import { WORDS, GROUPS, speak, clientWords, cancelTerm } from './words.js';
 // File names of the English pages; pages not listed keep their name.
 const EN = { mittagsbuffet: 'lunch-buffet', events: 'events', gruppen: 'groups', reservieren: 'reserve', reservation: 'reservation', kontakt: 'contact', impressum: 'legal-notice', datenschutz: 'privacy' };
 
+// news: may guests sign up for the newsletter? Only once its mailbox is set up.
 // c: content/site.json · d: what the team can change (content.js) · edit: for the editor, everything that can be changed gets data-edit="part.place".
-export function site({ c, d, logo, lang, preview, release, siteUrl, edit, photo = id => '/api/foto?id=' + id }) {
+export function site({ c, d, logo, lang, preview, release, edit, news = !!(preview || edit), siteUrl, photo = id => '/api/foto?id=' + id }) {
 const mark = p => edit ? ` data-edit="${p}"` : '', b = d.rules, say = speak(d.words, lang);
 // Fixed words (words.js). w: visible text, the editor can press it; vars are HTML. wa: for attributes; vars are plain text.
 const press = (path, html) => edit ? `<ed-t${mark(path)}>${html}</ed-t>` : html;
@@ -50,6 +51,10 @@ const bookEvent = e => `<a class="btn" href="${href('reservieren', `?${e.floor ?
 const eventPhoto = (e, attrs) => e.photo ? `<img src="${esc(photo(e.photo.id))}" alt="${esc(L(e.photo, 'alt') || e.photo.alt)}" ${attrs}>` : e.floor ? room(e.floor, attrs) : art('facade', 'phone', attrs);
 const eventParts = { floors: { og: og.name, eg: eg.name }, edit, say, w, href: e => href(eventSlug(e)), photo: eventPhoto, book: bookEvent };
 
+// The newsletter: the same form on the homepage and on its own page.
+const newsForm = `<form class="news-form"><label class="f">${w('email')}<input name="email" type="email" autocomplete="email" maxlength="200" required></label><button class="btn">${w('newsButton')}</button><label class="skip" aria-hidden="true">${w('leaveEmpty')}<input name="website" tabindex="-1" autocomplete="off"></label><p class="msg" role="alert"></p><p class="small">${w('privacyNews', { link: `<a href="${href('datenschutz')}">${w('footPrivacy')}</a>` })}</p></form><div class="news-done" tabindex="-1" hidden></div>`;
+const newsBand = news ? `<section class="intro news"><div class="in"><div><h2>${w('newsTitle')}</h2><p>${w('newsText', { restaurant: t('brand') })}</p></div><div data-news>${newsForm}</div></div></section>` : '';
+
 // The building. The team can put its own pictures in its place; those have no separate lit floors.
 const ownWide = d.photos.buildingHero, ownPhone = d.photos.buildingPhoneHero, lit = html => html.replace('<picture>', `<picture class="${ownWide ? 'no-wide' : ''}${ownPhone ? ' no-phone' : ''}">`);
 const building = art('facade', 'phone', 'fetchpriority="high" decoding="sync"').replace(/srcset="[^"]*"/, m => ownPhone ? `srcset="${esc(photo(ownPhone.id))}"` : m).replace(/ src="[^"]*" alt=""/, m => ownWide ? ` src="${esc(photo(ownWide.id))}" alt="${esc(L(ownWide, 'alt') || ownWide.alt)}"` : m);
@@ -60,7 +65,7 @@ const home = `<h1 class="skip">${wa('homeHeading', { restaurant: texts.brand, ob
 <svg class="hit p" viewBox="0 0 780 1440" aria-hidden="true">${hit('og', 'M20 280H760V734H20Z')}${hit('eg', 'M20 734H760V1440H20Z')}</svg>
 <p class="hint">${t('hint')}</p>${label(og, 'og')}${label(eg, 'eg')}${edit ? `<button type="button" class="ed-add"${mark('photos.building.hero')}>Bild des Gebäudes</button>` : ''}</div>
 <section class="intro"><div class="in"><div><h2>${t('introTitle')}</h2><p>${t('introText')}</p></div><div><a class="btn" ${book()}>${w('reserve')}</a></div></div></section>
-${buffet(og, true)}<div data-events>${eventsHtml(coming.slice(0, 3), lang, { ...eventParts, blanks: preview && d.untouched.events && coming.length < 3 ? 2 : 0, title: t('eventsTitle'), all: coming.length ? `<a href="${href('events')}">${w('allEvents')}</a>` : '' })}</div><div data-partners>${partnersHtml(d.partners, lang, { blanks: preview && d.untouched.partners ? 3 : 0, title: t('partnersTitle'), edit, say })}</div><section class="facts"><div class="in">${['og', 'eg'].map(k => [k, floors[k]]).map(([k, f]) => `<div><h2>${t(k + 'Name')}</h2>${kitchen(k, 'p', 'kitchen')}<p>${t(k + 'Where')}</p>${hours(k, 'week')}${buffetLine(f)}<a href="${href(f.slug)}">${w('toMenu')}</a></div>`).join('')}<div><h2>${t('brand')}</h2><p>${t('place')}<br>${addr}</p><a href="${map}">${w('map')}</a></div></div></section>`;
+${buffet(og, true)}<div data-events>${eventsHtml(coming.slice(0, 3), lang, { ...eventParts, blanks: preview && d.untouched.events && coming.length < 3 ? 2 : 0, title: t('eventsTitle'), all: coming.length ? `<a href="${href('events')}">${w('allEvents')}</a>` : '' })}</div><div data-partners>${partnersHtml(d.partners, lang, { blanks: preview && d.untouched.partners ? 3 : 0, title: t('partnersTitle'), edit, say })}</div><section class="facts"><div class="in">${['og', 'eg'].map(k => [k, floors[k]]).map(([k, f]) => `<div><h2>${t(k + 'Name')}</h2>${kitchen(k, 'p', 'kitchen')}<p>${t(k + 'Where')}</p>${hours(k, 'week')}${buffetLine(f)}<a href="${href(f.slug)}">${w('toMenu')}</a></div>`).join('')}<div><h2>${t('brand')}</h2><p>${t('place')}<br>${addr}</p><a href="${map}">${w('map')}</a></div></div></section>${newsBand}`;
 
 // The lift: both floors as buttons, the current one lit.
 const lift = cur => `<div class="lift-panel" role="navigation" aria-label="${wa('lift')}"><p>${w('lift')}</p>${['og', 'eg'].map(k => { const f = floors[k], on = k === cur;
@@ -112,6 +117,9 @@ const reservation = `<section class="plain"><div class="in"><h1>${w('ticketTitle
 // Staff pages stay German. Both use the same login.
 const karte = `<div id="editor" data-team="${href('team')}">${staffNav('karte', p => href(p), preview || edit ? ['team', 'karte'] : undefined, href('home'))}<h1 class="skip">Website bearbeiten</h1><p id="ed-wait" role="status">Der Editor wird geladen.</p></div>`;
 
+// Links in the e-mails lead here too (news-sign.js), so the page is always there, even without the form.
+const newsletter = `<section class="plain news"><div class="in"><h1>${w('newsTitle')}</h1><div data-news="page"><p>${w('newsText', { restaurant: t('brand') })}</p>${news ? newsForm : ''}</div>${samples('Nach dem Absenden', wordList(['newsSent', 'newsSentText']))}${samples('Über den Link in der E-Mail', wordList(['newsAsk', 'newsYes', 'newsDone', 'newsDoneText', 'newsOff', 'newsOffYes', 'newsGone', 'newsGoneText', 'errNewsLink']))}${samples('E-Mail zur Bestätigung', `<div class="ed-mail"><h3${mark('words.newsMailSubject')}>${letter('newsMailSubject')}</h3><p${mark('words.newsMailText')}>${letter('newsMailText')}</p></div>`)}${samples('In jedem Newsletter', wordList(['newsHello', 'newsHelloAll', 'newsWhy', 'newsLeave']))}</div></section>`;
+
 const social = ['instagram', 'facebook'].map(k => texts[k] ? `<a href="${esc(texts[k])}"${mark('texts.' + k)} target="_blank" rel="noopener">${k === 'instagram' ? 'Instagram' : 'Facebook'}</a>` : extra(k)).filter(Boolean).join('<br>');
 const kontakt = `<section class="plain"><div class="in"><h1>${w('contactTitle')}</h1><p>${t('contactText')}</p>
 <dl><dt>${w('address')}</dt><dd>${t('brand')}, ${t('place')}<br>${addr}<br><a href="${map}">${w('map')}</a></dd><dt>${w('phone')}</dt><dd>${reach('phone')}</dd><dt>${w('email')}</dt><dd>${reach('email')}</dd>${social ? `<dt>${w('social')}</dt><dd>${social}</dd>` : ''}${['og', 'eg'].map(k => [k, floors[k]]).map(([k, f]) => `<dt>${t(k + 'Name')}</dt><dd>${t(k + 'Where')}${hours(k, 'week')}${buffetLine(f)}</dd>`).join('')}</dl><a class="btn" ${book()}>${w('reserve')}</a></div></section>`;
@@ -131,6 +139,7 @@ const pages = [
   ['events', T('Events im Restaurant Hyakai Winterthur', 'Events at the Hyakai restaurant, Winterthur'), 'events-page', eventsPage], ...d.events.map(e => [eventSlug(e), `${L(e, 'title') || e.title}, ${whenText(e, lang)} | Hyakai Winterthur`, 'event-page', eventPage(e)]),
   ['gruppen', T('Gruppen & Firmenessen in Winterthur | Hyakai', 'Groups & Company Meals in Winterthur | Hyakai'), '', gruppen],
   ['reservieren', T('Tisch reservieren | Hyakai Winterthur', 'Reserve a table | Hyakai Winterthur'), '', reservieren], ['kontakt', T('Öffnungszeiten & Adresse | Hyakai Winterthur', 'Opening hours & address | Hyakai Winterthur'), '', kontakt],
+  ['newsletter', 'Newsletter | Hyakai Winterthur', '', newsletter],
   ['reservation', say('ticketTitle') + ' | Hyakai', '', reservation], ...(lang === 'en' ? [] : [['karte', 'Website bearbeiten | Hyakai', 'editor-page', karte]]), ['404', T('Seite nicht gefunden', 'Page not found') + ' | Hyakai', '', missing],
   ['impressum', say('footLegal') + ' | Hyakai', '', impressum], ['datenschutz', say('footPrivacy') + ' | Hyakai', '', datenschutz],
 ];
@@ -150,11 +159,12 @@ const about = {
   gruppen: T(`Essen mit Gruppe oder Firma im Hyakai in Winterthur, ab ${b.maxGuests + 1} Personen. Schicken Sie uns Datum und Personenzahl, wir machen einen Vorschlag.`, `Meals for groups and companies at Hyakai in Winterthur, from ${b.maxGuests + 1} guests. Send us the date and number of guests for a suggestion.`),
   reservieren: T('Reservieren Sie online einen Tisch im Hyakai in Winterthur. Sie erhalten die Bestätigung sofort.', 'Reserve a table at Hyakai in Winterthur online. You get your confirmation at once.'),
   kontakt: T('Adresse, Öffnungszeiten, Telefon und Karte: ', 'Address, opening hours, phone and map: ') + whole + '.',
+  newsletter: T('Der Newsletter des Restaurants Hyakai in den Archhöfen Winterthur.', 'The newsletter of the Hyakai restaurant at the Archhöfe in Winterthur.'),
   impressum: T('Impressum des Restaurants Hyakai in Winterthur.', 'Legal notice of the Hyakai restaurant in Winterthur.'), datenschutz: T('So verwendet das Restaurant Hyakai in Winterthur Ihre Angaben.', 'How the Hyakai restaurant in Winterthur uses your details.'),
 };
 const eventOf = s => d.events.find(e => eventSlug(e) === s), over = s => (eventOf(s)?.date ?? today) < today;
 const url = (s, l = lang) => siteUrl + (l === 'en' ? 'en/' : '') + (s === 'home' ? '' : file(s, l));
-const open = s => !['team', 'karte', 'reservation', '404'].includes(s);
+const open = s => !['team', 'karte', 'reservation', '404'].includes(s) && (news || s !== 'newsletter');
 // What Google and WhatsApp read. Full addresses need the domain, so this appears once siteUrl is set.
 const seo = (title, cur) => {
   const event = eventOf(cur), own = event?.photo ?? d.photos.shareHero, share = own ? siteUrl + 'api/foto?id=' + own.id : siteUrl + 'share.jpg';
@@ -180,14 +190,14 @@ const back = cur => cur === 'home' && !preview ? '' : `<a class="back" href="${h
 const shell = (body, cur) => cur === 'karte' && !preview ? body : `<a class="skip" href="#inhalt">${w('skip')}</a>${release || edit ? '' : `<p class="note" style="max-width:none">${T('Vorschau. Alles mit «folgt» ist noch nicht bestätigt.', 'Preview. “To follow” means not confirmed yet.')}</p>`}
 <header class="top"><div class="in"><a class="logo" href="${href('home')}" aria-label="${wa('logoLabel', { restaurant: texts.brand })}">${logo}</a><nav aria-label="${wa('mainMenu')}">${nav(cur)}</nav><a class="lang" href="${twin(cur)}" hreflang="${other}" lang="${other}" data-lang="${other}" aria-label="${wa('langLabel')}">${w('langButton')}</a><a class="btn" ${book()}>${w('reserve')}</a></div></header>
 <main id="inhalt">${back(cur)}${body}</main>
-<footer><div class="in"><p>${t('brand')}, ${t('place')}, ${addr}</p>${link(og.slug, t('ogName'))}${link(eg.slug, t('egName'))}${link('mittagsbuffet', w('footBuffet'))}${link('events', w('navEvents'))}${link('gruppen', w('navGroups'))}${link('kontakt', w('navContact'))}${link('impressum', w('footLegal'))}${link('datenschutz', w('footPrivacy'))}${texts.instagram ? `<a href="${esc(texts.instagram)}"${mark('texts.instagram')} target="_blank" rel="noopener">Instagram</a>` : ''}${texts.facebook ? `<a href="${esc(texts.facebook)}"${mark('texts.facebook')} target="_blank" rel="noopener">Facebook</a>` : ''}${preview ? link('reservation', w('myReservation')) + (lang === 'en' ? '' : link('karte', 'Website bearbeiten')) : ''}</div></footer>`;
+<footer><div class="in"><p>${t('brand')}, ${t('place')}, ${addr}</p>${link(og.slug, t('ogName'))}${link(eg.slug, t('egName'))}${link('mittagsbuffet', w('footBuffet'))}${link('events', w('navEvents'))}${link('gruppen', w('navGroups'))}${link('kontakt', w('navContact'))}${news ? link('newsletter', w('navNews')) : ''}${link('impressum', w('footLegal'))}${link('datenschutz', w('footPrivacy'))}${texts.instagram ? `<a href="${esc(texts.instagram)}"${mark('texts.instagram')} target="_blank" rel="noopener">Instagram</a>` : ''}${texts.facebook ? `<a href="${esc(texts.facebook)}"${mark('texts.facebook')} target="_blank" rel="noopener">Facebook</a>` : ''}${preview ? link('reservation', w('myReservation')) + (lang === 'en' ? '' : link('karte', 'Website bearbeiten')) : ''}</div></footer>`;
 const scripts = names => names.map(n => `<script src="${up}${n}.js"></script>`).join('');
 const auto = Object.fromEntries(pages.map(([k, title]) => [G[k] ?? k, { title, text: about[k] ?? '' }]));
 for (const p of pages) p[1] = google(p[0], 'title') || p[1];
-const CLIENT = ['site', 'common', 'booking', 'buffet', 'groups'];
+const CLIENT = ['site', 'common', 'booking', 'buffet', 'groups', 'news-sign'];
 // The words the scripts write themselves, such as the confirmation.
 const forScripts = `<script type="application/json" id="words">${JSON.stringify(clientWords(d.words, lang)).replace(/</g, '\\u003c')}</script>`;
-const full = k => { const [slug, title, cls, html] = pages.find(p => p[0] === k); return `${head(title, slug, slug === 'karte' ? '<link rel="stylesheet" href="staff-nav.css"><link rel="stylesheet" href="editor.css">' : edit ? '<link rel="stylesheet" href="editor.css">' : '')}<body class="${cls}"${test ? ' data-test' : ''}>${shell(html, slug)}${!edit && ['reservieren', 'reservation', 'gruppen', 'team'].includes(slug) ? forScripts : ''}${scripts(edit ? ['editor-frame'] : slug === 'karte' ? ['common', 'kit', 'editor'] : CLIENT)}</body></html>`; };
+const full = k => { const [slug, title, cls, html] = pages.find(p => p[0] === k); return `${head(title, slug, slug === 'karte' ? '<link rel="stylesheet" href="staff-nav.css"><link rel="stylesheet" href="editor.css">' : edit ? '<link rel="stylesheet" href="editor.css">' : '')}<body class="${cls}"${test ? ' data-test' : ''}>${shell(html, slug)}${!edit && ['reservieren', 'reservation', 'gruppen', 'newsletter', 'home'].includes(slug) ? forScripts : ''}${scripts(edit ? ['editor-frame'] : slug === 'karte' ? ['common', 'kit', 'editor'] : CLIENT)}</body></html>`; };
 // All pages in one, for the preview.
 const views = () => shell(pages.map(([k, title, cls, html], i) => `<div data-view="${k}" data-title="${esc(title)}" data-body="${cls}" class="${cls}" tabindex="-1" style="outline:0"${i ? ' hidden' : ''}>${html}</div>`).join('\n'), 'home') + forScripts;
 return { pages, head, shell, scripts, file, url, open, full, views, auto, sitemap };

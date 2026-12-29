@@ -18,7 +18,7 @@ export const guestView = `<main id="invite"><section class="words"><a class="bac
 <p id="p-shut" hidden data-t="shut"></p></section>
 <div class="wall" aria-hidden="true"><div class="arch"><img src="party.webp" alt=""><i></i></div></div></main>`;
 
-export const listView = `<main id="list"><a class="back" href="./"><i aria-hidden="true">←</i>Startseite</a><header><img class="logo" src="party-logo.svg" alt="Hyakai Dining &amp; Co." width="168" height="50"><nav><a href="team.html">Reservationen</a><a href="karte.html">Website bearbeiten</a></nav></header>
+export const listView = `<main id="list"><a class="back" href="./"><i aria-hidden="true">←</i>Startseite</a><header><img class="logo" src="party-logo.svg" alt="Hyakai Dining &amp; Co." width="168" height="50"><nav><a href="team.html">Reservationen</a><a href="karte.html">Website bearbeiten</a><a href="newsletter-team.html">Newsletter</a></nav></header>
 <h1>Gästeliste Eröffnungsfeier</h1><p id="l-login" hidden>Bitte <a href="team.html">melden Sie sich zuerst an</a> und öffnen Sie diese Seite dann noch einmal.</p><p id="l-msg" role="alert"></p>
 <div id="l-app" hidden><section class="sum"><p><b id="l-total"></b><span>Personen kommen</span></p><p><b id="l-yes"></b><span>Zusagen</span></p><p><b id="l-no"></b><span>Absagen</span></p></section>
 <ul id="l-slots" hidden></ul><p id="l-old" class="hintbox" hidden></p>
