@@ -27,7 +27,7 @@ export const TEXTS = {
 // What the site shows until the team saves its own texts.
 export function firstTexts(c) {
   const { og, eg } = c.floors, b = og.buffet;
-  const t = { ogName: og.name, egName: eg.name, ogKitchen: og.kitchen, egKitchen: eg.kitchen, ogWhere: og.where, ogWhereEn: og.whereEn, egWhere: eg.where, egWhereEn: eg.whereEn, ogShort: '1', egShort: 'EG', ogAlt: og.alt, ogAltEn: og.altEn, egAlt: eg.alt, egAltEn: eg.altEn, brand: 'Hyakai', ...c.address, phone: c.phone, email: c.email, hint: 'Drücken Sie auf eine Etage', hintEn: 'Press a floor', introTitle: 'Zwei Etagen, zwei Küchen', introTitleEn: 'Two floors, two kitchens',
+  const t = { ogName: og.name, egName: eg.name, ogKitchen: og.kitchen, egKitchen: eg.kitchen, ogWhere: og.where, ogWhereEn: og.whereEn, egWhere: eg.where, egWhereEn: eg.whereEn, ogShort: '1', egShort: 'EG', ogAlt: og.alt, ogAltEn: og.altEn, egAlt: eg.alt, egAltEn: eg.altEn, brand: 'Hyakai', ...c.address, phone: c.phone, email: c.email, instagram: c.instagram, hint: 'Drücken Sie auf eine Etage', hintEn: 'Press a floor', introTitle: 'Zwei Etagen, zwei Küchen', introTitleEn: 'Two floors, two kitchens',
     introText: `Restaurant in den Archhöfen Winterthur: im DINING ROOM oben moderne asiatische Küche, in der BOTTEGA unten Kaffee, Pizzette und italienische Küche. Ab ${c.opening}.`,
     introTextEn: `Restaurant at the Archhöfe in Winterthur: modern Asian cooking upstairs in the DINING ROOM, coffee, pizzette and Italian cooking downstairs in the BOTTEGA. From ${c.openingEn}.`,
     ogAbout: og.about, ogAboutEn: og.aboutEn, egAbout: eg.about, egAboutEn: eg.aboutEn,
