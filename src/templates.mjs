@@ -26,6 +26,8 @@ const href = (slug, q = '') => preview || edit ? '#' + slug : slug === 'home' ? 
 const texts = d.texts, t = key => press('texts.' + key, textHtml(texts, key, lang, say)), plain = key => (lang === 'en' && texts[key + 'En']) || texts[key];
 // Texts that are left out while they are empty. The editor offers to add them.
 const extra = (key, tag = 'p') => texts[key] ? `<${tag}>${t(key)}</${tag}>` : edit ? `<button type="button" class="ed-add"${mark('texts.' + key)}>${esc(TEXTS[key].name)} hinzufügen</button>` : '';
+// What each floor cooks, next to its name.
+const kitchen = (k, tag, cls = '') => texts[k + 'Kitchen'] ? `<${tag}${cls && ` class="${cls}"`}>${t(k + 'Kitchen')}</${tag}>` : tag === 'p' ? extra(k + 'Kitchen') : '';
 const hours = (k, kind) => `<div${mark('hours')}>${hoursHtml(d.hours, k, kind, lang, { today: zurichNow().day, from: b.from, contact: href('kontakt'), say })}</div>`;
 const book = f => `href="${href('reservieren', f ? '?etage=' + f : '')}"${f ? ` data-book="${f}"` : ''}`;
 const [og, eg] = ['og', 'eg'].map(k => ({ ...c.floors[k], name: texts[k + 'Name'] })), floors = { og, eg }, addr = `${t('street')}, ${t('city')}`, whole = `${texts.brand}, ${texts.place}, ${texts.street}, ${texts.city}`;
@@ -36,7 +38,7 @@ const buffetLine = f => f.buffet ? `<p>${w('buffetLine', { tage: t('buffetDays')
 const buffet = (f, link, own) => f.buffet ? `<section class="buffet"><div class="in"><div>${own ? `<h1>${t('buffetTitle')}</h1>` : `<h2>${w('buffetFrom', { zeit: t('buffetHours') })}</h2>`}<p>${t('buffetText')}</p>${link ? `<a href="${href('mittagsbuffet')}">${w('toBuffet')}</a>` : ''}</div>
 <dl><dt>${w('days')}</dt><dd>${t('buffetDays')}</dd><dt>${w('time')}</dt><dd>${t('buffetHours')}</dd><dt>${w('price')}</dt><dd>${t('buffetPrice')}</dd></dl></div>
 <div class="counter" data-buffet>${buffetHtml(d.buffet, lang, edit, say)}</div></section>` : '';
-const label = (f, k) => `<a class="label ${k}" data-floor="${k}" href="${href(f.slug)}"><small>${t(k + 'Where')}</small> <b>${t(k + 'Name')}</b><i aria-hidden="true">→</i></a>`;
+const label = (f, k) => `<a class="label ${k}" data-floor="${k}" href="${href(f.slug)}"><small>${t(k + 'Where')}</small> <b>${t(k + 'Name')}</b>${kitchen(k, 'small', 'kitchen')}<i aria-hidden="true">→</i></a>`;
 const art = (desktop, phone, extra = '') => `<picture><source media="(max-width:700px)" srcset="${up}${phone}.webp"><img src="${up}${desktop}.webp" alt="" draggable="false" ${extra}></picture>`;
 // The room behind each floor: the team's own photo, or the one that belongs to the building.
 const room = (k, attrs = '', alt = '') => { const own = d.photos[k + 'Hero']; return own ? `<img src="${esc(photo(own.id))}" alt="${alt && esc(L(own, 'alt') || own.alt)}" ${attrs}>` : art('room-' + k, `room-${k}-phone`, attrs).replace('alt=""', `alt="${alt}"`); };
@@ -58,13 +60,13 @@ const home = `<h1 class="skip">${wa('homeHeading', { restaurant: texts.brand, ob
 <svg class="hit p" viewBox="0 0 780 1440" aria-hidden="true">${hit('og', 'M20 280H760V734H20Z')}${hit('eg', 'M20 734H760V1440H20Z')}</svg>
 <p class="hint">${t('hint')}</p>${label(og, 'og')}${label(eg, 'eg')}${edit ? `<button type="button" class="ed-add"${mark('photos.building.hero')}>Bild des Gebäudes</button>` : ''}</div>
 <section class="intro"><div class="in"><div><h2>${t('introTitle')}</h2><p>${t('introText')}</p></div><div><a class="btn" ${book()}>${w('reserve')}</a></div></div></section>
-${buffet(og, true)}<div data-events>${eventsHtml(coming.slice(0, 3), lang, { ...eventParts, blanks: preview && d.untouched.events && coming.length < 3 ? 2 : 0, title: t('eventsTitle'), all: coming.length ? `<a href="${href('events')}">${w('allEvents')}</a>` : '' })}</div><div data-partners>${partnersHtml(d.partners, lang, { blanks: preview && d.untouched.partners ? 3 : 0, title: t('partnersTitle'), edit, say })}</div><section class="facts"><div class="in">${['og', 'eg'].map(k => [k, floors[k]]).map(([k, f]) => `<div><h2>${t(k + 'Name')}</h2><p>${t(k + 'Where')}</p>${hours(k, 'week')}${buffetLine(f)}<a href="${href(f.slug)}">${w('toMenu')}</a></div>`).join('')}<div><h2>${t('brand')}</h2><p>${t('place')}<br>${addr}</p><a href="${map}">${w('map')}</a></div></div></section>`;
+${buffet(og, true)}<div data-events>${eventsHtml(coming.slice(0, 3), lang, { ...eventParts, blanks: preview && d.untouched.events && coming.length < 3 ? 2 : 0, title: t('eventsTitle'), all: coming.length ? `<a href="${href('events')}">${w('allEvents')}</a>` : '' })}</div><div data-partners>${partnersHtml(d.partners, lang, { blanks: preview && d.untouched.partners ? 3 : 0, title: t('partnersTitle'), edit, say })}</div><section class="facts"><div class="in">${['og', 'eg'].map(k => [k, floors[k]]).map(([k, f]) => `<div><h2>${t(k + 'Name')}</h2>${kitchen(k, 'p', 'kitchen')}<p>${t(k + 'Where')}</p>${hours(k, 'week')}${buffetLine(f)}<a href="${href(f.slug)}">${w('toMenu')}</a></div>`).join('')}<div><h2>${t('brand')}</h2><p>${t('place')}<br>${addr}</p><a href="${map}">${w('map')}</a></div></div></section>`;
 
 // The lift: both floors as buttons, the current one lit.
 const lift = cur => `<div class="lift-panel" role="navigation" aria-label="${wa('lift')}"><p>${w('lift')}</p>${['og', 'eg'].map(k => { const f = floors[k], on = k === cur;
   return `<a href="${href(f.slug)}" ${on ? 'aria-current="page"' : `data-lift="${k}"`}><b aria-hidden="true">${t(k + 'Short')}</b><span>${t(k + 'Name')}<small>${on ? w('here') : k === 'og' ? w('goUp') : w('goDown')}</small></span>${on ? '' : `<i aria-hidden="true">${k === 'og' ? '↑' : '↓'}</i>`}</a>`; }).join('')}</div>`;
 const floorPage = (k, f, ok, o) => `<div class="room"${mark(`photos.${k}.hero`)}>${room(k, '', esc(plain(k + 'Alt')))}</div>
-<section class="title"><div class="in"><div><p>${t(k + 'Where')}</p><h1>${t(k + 'Name')}</h1><div class="hours">${hours(k, 'today')}</div><a class="btn" ${book(k)}>${w('reserveFloor', { etage: t(k + 'Name') })}</a></div>${lift(k)}</div></section>
+<section class="title"><div class="in"><div><p>${t(k + 'Where')}</p><h1>${t(k + 'Name')}</h1>${kitchen(k, 'p', 'kitchen')}<div class="hours">${hours(k, 'today')}</div><a class="btn" ${book(k)}>${w('reserveFloor', { etage: t(k + 'Name') })}</a></div>${lift(k)}</div></section>
 ${buffet(f, true)}${photosHtml(d.photos[k], lang, photo, edit && k, say)}<section class="menu"><div class="in"><p class="about">${t(k + 'About')}</p><div class="cols">${menuHtml(d[k], lang, edit && k, say)}</div>
 <p class="decl">${w('origin')}: ${t('origin')}<br>${w('allergens')}: ${t('allergens')}</p></div></section>
 <a class="other" href="${href(o.slug)}" data-lift="${ok}">${room(ok, 'loading="lazy"' + mark(`photos.${ok}.hero`))}<span><small>${ok === 'og' ? w('liftUp') : w('liftDown')}</small>${t(ok + 'Name')} <i aria-hidden="true">${ok === 'og' ? '↑' : '↓'}</i></span></a>`;
@@ -72,7 +74,7 @@ ${buffet(f, true)}${photosHtml(d.photos[k], lang, photo, edit && k, say)}<sectio
 // Only in the editor: what guests see later, as samples, so these words can be pressed too.
 const samples = (title, html) => edit ? `<div class="ed-later"><p class="ed-tag">${title}</p>${html}</div>` : '';
 const wordList = keys => `<ul>${keys.map(k => `<li>${w(k, Object.fromEntries(WORDS[k].holes.map(h => [h, `{${h}}`])))}</li>`).join('')}</ul>`;
-const pick = (k, f) => `<label class="pick"><input type="radio" name="etage" id="res-${k}" value="${k}" required>${room(k, mark(`photos.${k}.hero`))}<span><small>${t(k + 'Where')}</small>${t(k + 'Name')}</span></label>`;
+const pick = (k, f) => `<label class="pick"><input type="radio" name="etage" id="res-${k}" value="${k}" required>${room(k, mark(`photos.${k}.hero`))}<span><small>${t(k + 'Where')}</small>${t(k + 'Name')}${kitchen(k, 'small')}</span></label>`;
 const field = (cls, name, text, attrs) => `<label class="f ${cls}">${text}<input id="res-${name}" name="${name}" ${attrs}></label>`;
 // Until the site opens, guests must see that nothing they book is real.
 const test = release || preview || edit ? '' : `<p class="sample test"><strong>${T('Nur ein Test:', 'Test only:')}</strong> ${T('Es wird kein echter Tisch reserviert, und das Restaurant bearbeitet keine Anfragen. Bitte geben Sie keine echten Kontaktdaten ein.', 'No real table is reserved, and the restaurant does not handle requests. Please do not enter real contact details.')}</p>`;
@@ -122,9 +124,9 @@ const missing = `<section class="plain"><div class="in"><h1>${w('missingTitle')}
 // What the site writes for Google by itself; the team's own titles and descriptions replace it.
 const G = { home: 'home', [og.slug]: 'og', [eg.slug]: 'eg' }, google = (slug, f) => { const o = d.google[G[slug] ?? slug]; return o && (L(o, f) || o[f]); };
 const pages = [
-  ['home', T('Restaurant Hyakai Winterthur | Thai, Vietnamesisch & Tapas', 'Hyakai Restaurant Winterthur | Thai, Vietnamese & Tapas'), 'home', home],
-  [og.slug, T('Thai & vietnamesisches Restaurant Winterthur | Hyakai', 'Thai & Vietnamese Restaurant Winterthur | Hyakai'), 'og-page', floorPage('og', og, 'eg', eg)],
-  [eg.slug, `${eg.name} in Winterthur | Hyakai`, 'eg-page', floorPage('eg', eg, 'og', og)],
+  ['home', T('Restaurant Hyakai Winterthur | Asiatisch & Italienisch', 'Hyakai Restaurant Winterthur | Asian & Italian'), 'home', home],
+  [og.slug, T(`Asiatisches Restaurant Winterthur | Hyakai ${og.name}`, `Asian Restaurant Winterthur | Hyakai ${og.name}`), 'og-page', floorPage('og', og, 'eg', eg)],
+  [eg.slug, T(`Italienisches Restaurant Winterthur | Hyakai ${eg.name}`, `Italian Restaurant Winterthur | Hyakai ${eg.name}`), 'eg-page', floorPage('eg', eg, 'og', og)],
   ['mittagsbuffet', T('Mittagsbuffet in Winterthur | Hyakai', 'Lunch Buffet in Winterthur | Hyakai'), 'buffet-page', mittagsbuffet],
   ['events', T('Events im Restaurant Hyakai Winterthur', 'Events at the Hyakai restaurant, Winterthur'), 'events-page', eventsPage], ...d.events.map(e => [eventSlug(e), `${L(e, 'title') || e.title}, ${whenText(e, lang)} | Hyakai Winterthur`, 'event-page', eventPage(e)]),
   ['gruppen', T('Gruppen & Firmenessen in Winterthur | Hyakai', 'Groups & Company Meals in Winterthur | Hyakai'), '', gruppen],
@@ -139,9 +141,9 @@ const twin = s => preview ? '#' : (lang === 'en' ? '../' : 'en/') + file(hasBoth
 const fade = cur => "<script>addEventListener('pagereveal',e=>{let l;try{l=sessionStorage.getItem('lift')" + (cur === 'home' ? "||sessionStorage.getItem('from')" : '') + ";sessionStorage.removeItem('lift')}catch{}const v=e.viewTransition;if(!l&&v){v.ready.catch(()=>{});v.skipTransition()}})</script>";
 // One description per page, for search results and shared links.
 const about = {
-  home: T('Restaurant in den Archhöfen Winterthur: oben thailändische und vietnamesische Küche, unten internationale Tapas und Streetfood. Karte ansehen und online reservieren.', 'Restaurant at the Archhöfe in Winterthur: Thai and Vietnamese cooking upstairs, international tapas and street food downstairs. See the menus and reserve online.'),
-  [og.slug]: T('Thailändische und vietnamesische Küche im 1. OG der Archhöfe Winterthur. Karte, Mittagsbuffet und Online-Reservation.', 'Thai and Vietnamese cooking on the 1st floor of the Archhöfe in Winterthur. Menu, lunch buffet and online reservations.'),
-  [eg.slug]: T('Internationale Tapas und Streetfood, ganz ungezwungen, im Erdgeschoss der Archhöfe Winterthur. Karte, Öffnungszeiten und Online-Reservation.', 'Casual international tapas and street food on the ground floor of the Archhöfe in Winterthur. Menu, opening hours and online reservations.'),
+  home: T('Restaurant in den Archhöfen Winterthur: oben moderne asiatische Küche, unten Kaffee, Pizzette und italienische Küche. Karte ansehen und online reservieren.', 'Restaurant at the Archhöfe in Winterthur: modern Asian cooking upstairs, coffee, pizzette and Italian cooking downstairs. See the menus and reserve online.'),
+  [og.slug]: T('Moderne asiatische Küche im 1. OG der Archhöfe Winterthur: mittags Buffet, abends à la carte. Karte, Öffnungszeiten und Online-Reservation.', 'Modern Asian cooking on the 1st floor of the Archhöfe in Winterthur: buffet at lunch, à la carte in the evening. Menu, opening hours and online reservations.'),
+  [eg.slug]: T('Tagsüber Kaffee, Kuchen und Pizzette, ab 17 Uhr Antipasti, Pasta, Fisch und Fleisch, im Erdgeschoss der Archhöfe Winterthur. Karte, Öffnungszeiten und Online-Reservation.', 'Coffee, cakes and pizzette by day, antipasti, pasta, fish and meat from 17:00, on the ground floor of the Archhöfe in Winterthur. Menu, opening hours and online reservations.'),
   mittagsbuffet: T('Mittagsbuffet mit 28 bis 30 Gerichten im Restaurant Hyakai in den Archhöfen Winterthur. Tage, Zeiten, Preis und Gerichte.', 'Lunch buffet with 28 to 30 dishes at the Hyakai restaurant in the Archhöfe, Winterthur. Days, times, price and dishes.'),
   events: T('Kommende Events im Restaurant Hyakai in den Archhöfen Winterthur, mit Datum, Zeit und Online-Reservation.', 'Coming events at the Hyakai restaurant in the Archhöfe, Winterthur, with dates, times and online reservations.'),
   ...Object.fromEntries(d.events.map(e => [eventSlug(e), [whenText(e, lang) + '.', (L(e, 'text') || e.text || '').replace(/\s+/g, ' '), whole + '.'].filter(Boolean).join(' ').slice(0, 300)])),

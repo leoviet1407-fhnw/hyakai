@@ -180,8 +180,8 @@ for (const kind of ['memory', ...(process.env.TEST_DATABASE_URL ? ['postgres'] :
     await save('events', [{ title: 'Später', date: '2027-03-02', time: '18:30', floor: 'eg' }, { title: 'Früher <i>', date: '2027-02-10', floor: 'x' }]); const ev = (await inside()).inhalt.events;
     assert.deepEqual(ev.map(e => [e.title, e.floor]), [['Früher <i>', ''], ['Später', 'eg']]);
     for (const bad of [[{ title: '', date: '2027-02-10' }], [{ title: 'A', date: '2027-02-30' }], [{ title: 'A', date: '2027-02-10', time: '25:00' }]]) assert.equal((await save('events', bad)).code, 'inhalt');
-    const show = (day, lang = 'de') => eventsHtml(comingEvents(ev, day), lang, { floors: { eg: 'Tapas' } });
-    assert.match(show('2027-02-10'), /Früher &lt;i&gt;[^]*18:30 Uhr, Tapas/); assert.ok(!show('2027-02-11').includes('Früher')); assert.equal(show('2027-03-03'), ''); assert.match(show('2027-02-11', 'en'), /March 2027/);
+    const show = (day, lang = 'de') => eventsHtml(comingEvents(ev, day), lang, { floors: { eg: 'BOTTEGA' } });
+    assert.match(show('2027-02-10'), /Früher &lt;i&gt;[^]*18:30 Uhr, BOTTEGA/); assert.ok(!show('2027-02-11').includes('Früher')); assert.equal(show('2027-03-03'), ''); assert.match(show('2027-02-11', 'en'), /March 2027/);
     await save('events', []); assert.deepEqual((await publish()).inhalt.events, [], 'removing the last event works');
   });
   await store.close?.();
@@ -265,7 +265,7 @@ test('words: checks and fallbacks', () => {
 });
 test('content saved by the older editor still works', () => {
   const d = liveContent(first, { texts: { introTitle: 'Alt' }, photos: { og: [], eg: [] }, hours: { og: {}, eg: {}, closed: [] } }, cfg);
-  assert.equal(d.texts.introTitle, 'Alt'); assert.equal(d.texts.ogName, 'Thai & Viet'); assert.equal(d.photos.ogHero, null);
+  assert.equal(d.texts.introTitle, 'Alt'); assert.equal(d.texts.ogName, 'DINING ROOM'); assert.equal(d.photos.ogHero, null);
   const { ogSeats, egSeats, ...old } = first.rules; assert.equal(liveContent(first, { rules: { ...old, og: [{ id: 'O1', seats: 2 }, { id: 'O2', seats: 6 }] } }, cfg).rules.ogSeats, 8, 'tables from before become seats');
 });
 

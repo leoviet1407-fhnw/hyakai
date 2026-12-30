@@ -12,17 +12,17 @@
   "events": [ { "title": "Eröffnung Hyakai", "titleEn": "Hyakai opens", "date": "2027-02-01", "time": "", "floor": "" } ],
   "floors": {
     "og": {
-      "slug": "thai-viet", "about": "Thailändische und vietnamesische Küche im Restaurant Hyakai in den Archhöfen Winterthur.", "aboutEn": "Thai and Vietnamese cooking at the Hyakai restaurant, Archhöfe Winterthur.", "name": "Thai & Viet", "where": "Oben, 1. OG", "whereEn": "1st floor",
+      "slug": "dining-room", "about": "Mittags Asia-Buffet, abends moderne asiatische Küche à la carte.", "aboutEn": "Asian buffet at lunch, modern Asian cooking à la carte in the evening.", "name": "DINING ROOM", "kitchen": "Modern Asian Cuisine", "where": "Oben, 1. OG", "whereEn": "1st floor",
       "buffet": { "days": "Montag bis Freitag", "daysEn": "Monday to Friday", "hours": "11:30 bis 14:30 Uhr", "hoursEn": "11:30 to 14:30", "price": null, "reserve": null, "dishes": [ { "title": "Buffet", "items": [] } ] },
       "alt": "Blick durch die Fenster im 1. Obergeschoss: ein rosa blühender Pfirsichbaum, geflochtene Lampen und dunkle Holztische in warmem Licht",
       "altEn": "View through the first floor windows: a peach tree in pink blossom, woven lamps and dark wooden tables in warm light",
-      "menu": [ { "title": "Thai", "items": [] }, { "title": "Viet", "items": [] } ]
+      "menu": [ { "title": "À la carte am Abend", "titleEn": "À la carte in the evening", "items": [] } ]
     },
     "eg": {
-      "slug": "tapas-streetfood", "about": "Kleine Gerichte aus aller Welt, zum Teilen und ganz ungezwungen.", "aboutEn": "Small plates from around the world, casual and made for sharing.", "name": "Tapas & Streetfood", "where": "Unten, EG", "whereEn": "Ground floor",
+      "slug": "bottega", "about": "Tagsüber Kaffee, Kuchen, Pizzette und kleine Köstlichkeiten. Ab 17 Uhr italienische Küche mit Antipasti, Pasta, Fisch- und Fleischgerichten.", "aboutEn": "Coffee, cakes, pizzette and small treats by day. From 17:00 Italian cooking with antipasti, pasta, fish and meat dishes.", "name": "BOTTEGA", "kitchen": "Caffè & Cucina", "where": "Unten, EG", "whereEn": "Ground floor",
       "alt": "Das Erdgeschoss am Abend: Bar, beleuchtete Flaschenregale und gedeckte Tische unter roten Schirmen",
       "altEn": "The ground floor in the evening: bar, lit bottle shelves and set tables under red parasols",
-      "menu": [ { "title": "Tapas", "items": [] }, { "title": "Streetfood", "items": [] }, { "title": "Getränke", "titleEn": "Drinks", "items": [] } ]
+      "menu": [ { "title": "Tagsüber", "titleEn": "During the day", "items": [] }, { "title": "Ab 17 Uhr", "titleEn": "From 17:00", "items": [] } ]
     }
   }
 }

@@ -11,13 +11,13 @@ export const GROUPS = {
   }],
   home: ['Startseite', 'home', {
     homeHeading: ['{restaurant} Winterthur: {oben}, {unten}', '{restaurant} Winterthur: {oben}, {unten}', { note: 'Unsichtbarer Titel der Startseite, für Google und Vorleseprogramme.' }], toMenu: ['Zur Karte', 'See the menu'],
-    cuisine: ['Thailändisch, Vietnamesisch, Internationale Tapas', 'Thai, Vietnamese, International tapas', { note: 'Küchen für Google, mit Komma getrennt.' }],
+    cuisine: ['Asiatisch, Italienisch', 'Asian, Italian', { note: 'Küchen für Google, mit Komma getrennt.' }],
   }],
-  floors: ['Etagen und Lift', 'thai-viet', {
+  floors: ['Etagen und Lift', 'dining-room', {
     reserveFloor: ['{etage} reservieren', 'Reserve {etage}'], lift: ['Lift', 'Lift'], here: ['Sie sind hier', 'You are here'], goUp: ['Nach oben fahren', 'Go up'], goDown: ['Nach unten fahren', 'Go down'], liftUp: ['Mit dem Lift nach oben', 'Take the lift up'], liftDown: ['Mit dem Lift nach unten', 'Take the lift down'],
     origin: ['Herkunft von Fleisch, Fisch und Brot', 'Origin of meat, fish and bread'], photos: ['Fotos', 'Photos', { note: 'Nur für Vorleseprogramme.' }],
   }],
-  menu: ['Karten', 'thai-viet', {
+  menu: ['Karten', 'dining-room', {
     chf: ['CHF {preis}', 'CHF {preis}'], menuSoon: ['Die Karte folgt. So wird sie aussehen:', 'The menu will follow. This is how it will look:'], dishName: ['Name des Gerichts', 'Name of the dish', { note: 'Platzhalter, solange noch keine Gerichte eingetragen sind.' }], dishText: ['Kurze Beschreibung', 'Short description', { note: 'Platzhalter, solange noch keine Gerichte eingetragen sind.' }],
   }],
   buffet: ['Buffet', 'mittagsbuffet', {

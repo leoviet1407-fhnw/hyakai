@@ -5,6 +5,7 @@ import { speak } from './words.js';
 // Empty ones show "folgt"; those marked quiet are simply left out.
 export const TEXTS = {
   ogName: { max: 40, need: true, name: 'Name der oberen Etage', hint: 'Gilt überall: Gebäude, Menü, Reservationen und E-Mails. Der Link zur Seite bleibt gleich.' }, egName: { max: 40, need: true, name: 'Name der unteren Etage', hint: 'Gilt überall: Gebäude, Menü, Reservationen und E-Mails. Der Link zur Seite bleibt gleich.' },
+  ogKitchen: { max: 40, quiet: true, en: true, name: 'Küche der oberen Etage', hint: 'Steht beim Namen der Etage.' }, egKitchen: { max: 40, quiet: true, en: true, name: 'Küche der unteren Etage', hint: 'Steht beim Namen der Etage.' },
   ogWhere: { max: 40, need: true, en: true, name: 'Lage der oberen Etage' }, egWhere: { max: 40, need: true, en: true, name: 'Lage der unteren Etage' },
   ogShort: { max: 4, need: true, en: true, name: 'Liftknopf der oberen Etage' }, egShort: { max: 4, need: true, en: true, name: 'Liftknopf der unteren Etage' },
   ogAlt: { max: 200, need: true, en: true, name: 'Beschreibung des Bildes oben', hint: 'Für blinde Gäste und Google. Gilt für das Bild aus dem Gebäude.' }, egAlt: { max: 200, need: true, en: true, name: 'Beschreibung des Bildes unten', hint: 'Für blinde Gäste und Google. Gilt für das Bild aus dem Gebäude.' },
@@ -26,9 +27,9 @@ export const TEXTS = {
 // What the site shows until the team saves its own texts.
 export function firstTexts(c) {
   const { og, eg } = c.floors, b = og.buffet;
-  const t = { ogName: og.name, egName: eg.name, ogWhere: og.where, ogWhereEn: og.whereEn, egWhere: eg.where, egWhereEn: eg.whereEn, ogShort: '1', egShort: 'EG', ogAlt: og.alt, ogAltEn: og.altEn, egAlt: eg.alt, egAltEn: eg.altEn, brand: 'Hyakai', ...c.address, phone: c.phone, email: c.email, hint: 'Drücken Sie auf eine Etage', hintEn: 'Press a floor', introTitle: 'Zwei Etagen, zwei Küchen', introTitleEn: 'Two floors, two kitchens',
-    introText: `Restaurant in den Archhöfen Winterthur: oben thailändische und vietnamesische Küche, unten internationale Tapas und Streetfood in ungezwungener Atmosphäre. Ab ${c.opening}.`,
-    introTextEn: `Restaurant at the Archhöfe in Winterthur: Thai and Vietnamese cooking upstairs, casual international tapas and street food downstairs. From ${c.openingEn}.`,
+  const t = { ogName: og.name, egName: eg.name, ogKitchen: og.kitchen, egKitchen: eg.kitchen, ogWhere: og.where, ogWhereEn: og.whereEn, egWhere: eg.where, egWhereEn: eg.whereEn, ogShort: '1', egShort: 'EG', ogAlt: og.alt, ogAltEn: og.altEn, egAlt: eg.alt, egAltEn: eg.altEn, brand: 'Hyakai', ...c.address, phone: c.phone, email: c.email, hint: 'Drücken Sie auf eine Etage', hintEn: 'Press a floor', introTitle: 'Zwei Etagen, zwei Küchen', introTitleEn: 'Two floors, two kitchens',
+    introText: `Restaurant in den Archhöfen Winterthur: im DINING ROOM oben moderne asiatische Küche, in der BOTTEGA unten Kaffee, Pizzette und italienische Küche. Ab ${c.opening}.`,
+    introTextEn: `Restaurant at the Archhöfe in Winterthur: modern Asian cooking upstairs in the DINING ROOM, coffee, pizzette and Italian cooking downstairs in the BOTTEGA. From ${c.openingEn}.`,
     ogAbout: og.about, ogAboutEn: og.aboutEn, egAbout: eg.about, egAboutEn: eg.aboutEn,
     buffetTitle: 'Mittagsbuffet', buffetTitleEn: 'Lunch buffet', buffetText: '28 bis 30 Gerichte, oben im 1. OG. Heben Sie einen Deckel und entdecken Sie unsere Gerichte.', buffetTextEn: '28 to 30 dishes, upstairs on the 1st floor. Lift a lid and discover our dishes.',
     buffetDays: b.days, buffetDaysEn: b.daysEn, buffetHours: b.hours, buffetHoursEn: b.hoursEn, buffetPrice: b.price, buffetReserve: b.reserve, origin: c.originNote, allergens: c.allergenNote,
