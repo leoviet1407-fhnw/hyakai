@@ -49,10 +49,10 @@ export function createSite(env, { siteUrl, onPool }) {
     const s = (await drawing())(lang), found = s.pages.find(([k]) => k !== '404' && s.file(k) === name);
     return new Response(s.full(found ? found[0] : '404'), { status: found ? 200 : 404, headers: { 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-frame-options': 'DENY' } });
   }
-  // The floors had other names before. Links that were shared then still work.
-  const MOVED = { 'thai-viet': 'dining-room', 'tapas-streetfood': 'bottega' };
+  // The floors had other names before, and the opening another date. Links that were shared then still work.
+  const MOVED = { 'thai-viet': 'dining-room', 'tapas-streetfood': 'bottega', 'event-eroeffnung-hyakai-2027-02-01': 'event-eroeffnung-hyakai-2027-02-06' };
   async function respond(request, { ip } = {}) {
-    const url = new URL(request.url), moved = /^(\/(?:en\/)?)(thai-viet|tapas-streetfood)\.html$/.exec(url.pathname);
+    const url = new URL(request.url), moved = /^(\/(?:en\/)?)(thai-viet|tapas-streetfood|event-eroeffnung-hyakai-2027-02-01)\.html$/.exec(url.pathname);
     if (moved) return new Response(null, { status: 301, headers: { location: `${moved[1]}${MOVED[moved[2]]}.html${url.search}` } });
     if (url.pathname.startsWith('/api/')) {
       let app; try { app = await open(); } catch (e) { console.error('database:', e.message); return Response.json({ code: 'server', fehler: speak(last.words, url.searchParams.get('lang') === 'en' ? 'en' : 'de')('errServer') }, { status: 503 }); }

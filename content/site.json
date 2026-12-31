@@ -1,8 +1,8 @@
 {
   "_note": "null = noch nicht bestätigt. The site shows 'folgt' for it, and a release build refuses to run until every null is filled.",
   "siteUrl": "https://hyakai.ch/",
-  "opening": "1. Februar 2027", "openingEn": "1 February 2027",
-  "openingDate": "2027-02-01",
+  "opening": "6. Februar 2027", "openingEn": "6 February 2027",
+  "openingDate": "2027-02-06",
   "address": { "place": "Archhöfe", "street": "Archplatz 2", "city": "8400 Winterthur" },
   "phone": "052 544 08 08",
   "email": "info@hyakai.ch",
@@ -10,7 +10,7 @@
   "operator": { "company": null, "person": null, "address": null, "uid": null },
   "originNote": null,
   "allergenNote": null,
-  "events": [ { "title": "Eröffnung Hyakai", "titleEn": "Hyakai opens", "date": "2027-02-01", "time": "", "floor": "" } ],
+  "events": [ { "title": "Eröffnung Hyakai", "titleEn": "Hyakai opens", "date": "2027-02-06", "time": "", "floor": "" } ],
   "floors": {
     "og": {
       "slug": "dining-room", "about": "Mittags Asia-Buffet, abends moderne asiatische Küche à la carte.", "aboutEn": "Asian buffet at lunch, modern Asian cooking à la carte in the evening.", "name": "DINING ROOM", "kitchen": "Modern Asian Cuisine", "where": "Oben, 1. OG", "whereEn": "1st floor",

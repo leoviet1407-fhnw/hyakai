@@ -136,7 +136,7 @@
     function check(f) {
       if (f.req && !String(v[f.k] ?? '').trim()) return f.type === 'date' ? 'Bitte wählen Sie ein Datum.' : 'Bitte füllen Sie dieses Feld aus.';
       const own = f.test?.(v); if (own) return own;
-      const d = clone(base), one = { ...clone(source) }; for (const x of all) if (x.req && (one[x.k] ?? '') === '') one[x.k] = v[x.k] || (x.type === 'date' ? '2027-02-01' : 'x'); for (const k of [f.k, ...f.with ?? []]) one[k] = v[k]; if (f.without) one[f.without] = '';
+      const d = clone(base), one = { ...clone(source) }; for (const x of all) if (x.req && (one[x.k] ?? '') === '') one[x.k] = v[x.k] || (x.type === 'date' ? '2027-02-06' : 'x'); for (const k of [f.k, ...f.with ?? []]) one[k] = v[k]; if (f.without) one[f.without] = '';
       apply(d, one); const r = PARTS[part](d); return typeof r === 'string' ? r : '';
     }
     // Saves everything that is right. Returns what is not, or ''. The whole form is one step for "Rückgängig".
